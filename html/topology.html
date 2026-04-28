@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>服务依赖拓扑</title>
+  <link rel="stylesheet" href="css/modern.css">
+  <style>
+    .page-header { margin-bottom: 24px; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 16px; }
+    .btn { padding: 6px 14px; border: 1px solid #ddd; background: #fff; border-radius: 4px; cursor: pointer; font-size: 13px; }
+    .btn-primary { background: #1976d2; color: #fff; border-color: #1976d2; }
+    .btn-success { background: #388e3c; color: #fff; border-color: #388e3c; }
+    .topo-container { min-height: 400px; border: 1px solid #e0e0e0; border-radius: 8px; padding: 16px; background: #fafafa; }
+    .topo-filters { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+    .topo-filters select, .topo-filters input { padding: 5px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; }
+    .topo-stats { display: flex; gap: 24px; margin-bottom: 16px; font-size: 13px; }
+    .topo-stats span { color: #666; }
+    .topo-stats b { color: #333; }
+    .topo-group { margin-bottom: 20px; }
+    .topo-group-title { font-size: 13px; font-weight: 600; color: #1976d2; margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid #e0e0e0; }
+    .topo-link { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #fff; border: 1px solid #e8e8e8; border-radius: 4px; margin-bottom: 6px; font-size: 13px; }
+    .topo-link:hover { background: #f0f7ff; border-color: #1976d2; }
+    .topo-source { font-weight: 600; color: #333; }
+    .topo-target { font-weight: 600; color: #333; }
+    .topo-rel { color: #888; font-size: 11px; padding: 2px 6px; background: #eee; border-radius: 3px; }
+    .topo-type-badge { font-size: 10px; padding: 1px 5px; border-radius: 3px; }
+    .topo-type-badge.asset { background: #e3f2fd; color: #1976d2; }
+    .topo-type-badge.domain { background: #f3e5f5; color: #7b1fa2; }
+    .topo-type-badge.certificate { background: #fff3e0; color: #e65100; }
+    .topo-empty { text-align: center; padding: 64px; color: #888; }
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+    .modal-content { background: #fff; border-radius: 8px; width: 90%; max-width: 500px; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid #eee; }
+    .modal-header h3 { margin: 0; font-size: 16px; }
+    .modal-body { padding: 20px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid #eee; }
+    .btn-close { background: none; border: none; font-size: 24px; cursor: pointer; line-height: 1; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 12px; color: #666; margin-bottom: 4px; }
+    .form-group input, .form-group select { width: 100%; padding: 6px 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; font-size: 13px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  </style>
+</head>
+<body>
+  <div class="page-container">
+    <div class="page-header">
+      <h2>服务依赖拓扑</h2>
+      <p>查看和管理服务、资产、域名、证书之间的依赖关系</p>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn btn-primary" onclick="loadTopology()">刷新</button>
+      <button class="btn btn-success" onclick="showAddDialog()">+ 添加关系</button>
+    </div>
+
+    <div class="topo-stats" id="topo-stats"></div>
+
+    <div class="topo-container" id="topology-graph">
+      <div class="topo-empty">加载中...</div>
+    </div>
+  </div>
+
+  <!-- Add Relation Dialog -->
+  <div id="add-dialog" class="modal" style="display:none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>添加依赖关系</h3>
+        <button class="btn-close" onclick="closeAddDialog()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label>源类型</label>
+            <select id="topo-source-type">
+              <option value="asset">资产</option>
+              <option value="domain">域名</option>
+              <option value="certificate">证书</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>源ID</label>
+            <input type="number" id="topo-source-id" placeholder="如: 1">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>关系类型</label>
+          <select id="topo-rel-type">
+            <option value="depends_on">依赖</option>
+            <option value="communicates_with">通信</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>目标类型</label>
+            <select id="topo-target-type">
+              <option value="asset">资产</option>
+              <option value="domain">域名</option>
+              <option value="certificate">证书</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>目标ID</label>
+            <input type="number" id="topo-target-id" placeholder="如: 2">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>描述</label>
+          <input type="text" id="topo-desc" placeholder="关系描述">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeAddDialog()">取消</button>
+        <button class="btn btn-primary" onclick="submitTopology()">添加</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/extracted/topology-render.js"></script>
+</body>
+</html>

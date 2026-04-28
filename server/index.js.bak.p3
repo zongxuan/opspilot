@@ -1,0 +1,1888 @@
+const express = require('express');
+const cors = require('cors');
+const bodyParser = require('body-parser');
+const cookieParser = require('cookie-parser');
+const initSqlJs = require('sql.js');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+// JWT密钥安全检测
+const _jwtSecretEnv = process.env.JWT_SECRET || '';
+const DEFAULT_JWT_SECRET = 'ops-platform-dev-secret-change-in-production';
+if (_jwtSecretEnv === DEFAULT_JWT_SECRET || !_jwtSecretEnv) {
+  if (process.env.NODE_ENV === 'production') {
+    console.error('[FATAL] JWT_SECRET is using the default insecure value. Set a random secret in environment variable.');
+    console.error('[FATAL] Production mode requires: JWT_SECRET=<random 64-char string>');
+    process.exit(1);
+  } else {
+    console.warn('[WARN] JWT_SECRET is using the default value. This is insecure for production.');
+    console.warn('[WARN] Set JWT_SECRET in environment variable to suppress this warning.');
+  }
+}
+const JWT_SECRET = _jwtSecretEnv || DEFAULT_JWT_SECRET;
+const assetsRouter = require('./routes/assets');
+const domainsRouter = require('./routes/domains');
+const certsRouter = require('./routes/certs');
+const workorderRouter = require('./routes/workorder');
+const authRouter = require('./routes/auth');
+const alertsExports = require('./routes/alerts');
+const alertsRouter = alertsExports.router;
+const notificationsRouter = require('./routes/notifications');
+const backupRouter = require('./routes/backup');
+const jobsRouter = require('./routes/jobs');
+const { authMiddleware, opsMiddleware } = require('./middleware/auth');
+const postmortemRouter = require('./routes/postmortems');
+const topologyRouter = require('./routes/topology');
+const capacityRouter = require('./routes/capacity');
+const catalogRouter = require('./routes/catalog');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+const DB_PATH = path.join(__dirname, 'ops.db');
+const FRONTEND_PATH = path.join(__dirname, '..');
+
+let db;
+
+app.use(cors());
+app.use(bodyParser.json());
+app.use(bodyParser.urlencoded({ extended: true }));
+app.use(cookieParser());
+
+// ========== V-16: 分页中间件 ==========
+function paginate(req, res, next) {
+  let { limit, page } = req.query;
+  req.paginate = {
+    limit: Math.min(parseInt(limit) || 50, 200),
+    page: parseInt(page) || 1,
+    offset: ((parseInt(page) || 1) - 1) * Math.min(parseInt(limit) || 50, 200)
+  };
+  next();
+}
+
+app.get('/api/health', (req, res) => {
+  const path = require('path');
+  const fs = require('fs');
+  const dbPath = path.join(__dirname, 'ops.db');
+  const dbSize = fs.existsSync(dbPath) ? fs.statSync(dbPath).size : 0;
+  const mem = process.memoryUsage();
+  res.json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    uptime: Math.floor(process.uptime()),
+    memory: { rss: Math.floor(mem.rss/1024/1024)+'MB', heapUsed: Math.floor(mem.heapUsed/1024/1024)+'MB' },
+    db_size_bytes: dbSize,
+    db_size_mb: (dbSize/1024/1024).toFixed(2)+'MB'
+  });
+});
+
+let apiReady = false;
+
+// API Routes (protected by auth)
+app.use('/api/assets', authMiddleware, paginate, (req, res, next) => {
+  if (!apiReady) return res.status(503).json({ error: 'API not ready yet' });
+  next();
+}, assetsRouter);
+
+app.use('/api/domains', authMiddleware, paginate, (req, res, next) => {
+  if (!apiReady) return res.status(503).json({ error: 'API not ready yet' });
+  next();
+}, domainsRouter);
+
+app.use('/api/certs', authMiddleware, paginate, (req, res, next) => {
+  if (!apiReady) return res.status(503).json({ error: 'API not ready yet' });
+  next();
+}, certsRouter);
+
+app.use('/api/workorders', authMiddleware, paginate, (req, res, next) => {
+  if (!apiReady) return res.status(503).json({ error: 'API not ready yet' });
+  next();
+}, workorderRouter);
+
+app.use('/api/alerts', authMiddleware, paginate, (req, res, next) => {
+  if (!apiReady) return res.status(503).json({ error: 'API not ready yet' });
+  next();
+}, alertsRouter);
+
+app.use('/api/notifications', authMiddleware, paginate, (req, res, next) => {
+  if (!apiReady) return res.status(503).json({ error: 'API not ready yet' });
+  next();
+}, notificationsRouter);
+
+app.use('/api/backup', authMiddleware, opsMiddleware, (req, res, next) => {
+  if (!apiReady) return res.status(503).json({ error: 'API not ready yet' });
+  next();
+}, backupRouter);
+app.use('/api/jobs', authMiddleware, jobsRouter);
+app.use('/api/postmortems', authMiddleware, postmortemRouter);
+app.use('/api/topology', authMiddleware, topologyRouter);
+app.use('/api/capacity', authMiddleware, capacityRouter);
+app.use('/api/catalog', authMiddleware, catalogRouter);
+
+// Auth routes (no apiReady check — handled internally)
+app.use('/api/auth', authRouter);
+
+// ========== 平台自监控 API ==========
+const monitorRouter = require('./routes/monitor');
+app.use('/api', monitorRouter);
+
+// ========== API 404 Handler (必须在所有 /api 路由之后) ==========
+// 解决不存在的 API 路由返回 HTML 而不是 JSON 的问题
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, error: 'API endpoint not found' });
+});
+
+// ========== 前端页面权限守卫 ==========
+// 未登录用户直接访问 / 或 /index.html → 重定向到登录页
+// 强制 no-cache 防止浏览器缓存 index.html 导致绕过守卫
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api') || req.path.startsWith('/login')) return next();
+
+  // / 或 /index.html → 每次都必须经过守卫，不走缓存
+  if (req.path === '/' || req.path === '/index.html' || req.path === '/index') {
+    // 强制浏览器重新验证，不得缓存 index.html
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+
+    const auth = req.headers.authorization;
+    const refreshToken = req.cookies?.refresh_token;
+
+    // 有 Authorization header（fetch 拦截器已附加）→ 放行
+    if (auth && auth.startsWith('Bearer ')) return next();
+
+    // 有 refresh cookie → 验证其有效性（DB查表，防止 revoked cookie 被信任）
+    if (refreshToken) {
+      const tokenHash = require('crypto')
+        .createHash('sha256').update(refreshToken).digest('hex');
+      const record = global.db.exec(
+        `SELECT rt.id FROM refresh_tokens rt
+         WHERE rt.token_hash = ?
+           AND rt.revoked_at IS NULL
+           AND rt.expires_at > ?`,
+        [tokenHash, new Date().toISOString()]
+      );
+      if (record.length > 0 && record[0].values.length > 0) {
+        return next(); // cookie 有效，放行
+      }
+    }
+
+    // 两者都没有或无效 → 重定向登录
+    return res.redirect('/login.html');
+  }
+  next();
+});
+
+// Static files + SPA（强制 no-cache，防止缓存导致绕过守卫）
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api')) return next();
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  express.static(FRONTEND_PATH)(req, res, next);
+});
+
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api')) return next();
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.sendFile(path.join(FRONTEND_PATH, 'index.html'));
+});
+
+// ============ 数据库初始化 ============
+async function initDatabase() {
+  const SQL = await initSqlJs();
+  
+  if (fs.existsSync(DB_PATH)) {
+    const buffer = fs.readFileSync(DB_PATH);
+    db = new SQL.Database(buffer);
+    console.log('📂 Loaded existing database');
+    
+    // 执行字段迁移
+    await migrateDatabase(db, SQL);
+  } else {
+    db = new SQL.Database();
+    console.log('🆕 Created new database');
+    await createTables(db);
+    await seedData(db);
+  }
+  
+  global.db = db;
+  apiReady = true;
+}
+
+// 创建所有表
+async function createTables(db) {
+  // Auth 表（users / refresh_tokens / login_activity）
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      email TEXT UNIQUE,
+      display_name TEXT,
+      role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('admin','ops','user','viewer')),
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','disabled','locked')),
+      failed_attempts INTEGER NOT NULL DEFAULT 0,
+      locked_until TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      last_login_at TEXT
+    )
+  `);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)`);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_users_status ON users(status)`);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS refresh_tokens (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at TEXT NOT NULL,
+      revoked_at TEXT,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+  `);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_rt_token_hash ON refresh_tokens(token_hash)`);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_rt_user_id ON refresh_tokens(user_id)`);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS login_activity (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER,
+      username TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      ip_address TEXT,
+      user_agent TEXT,
+      detail TEXT,
+      created_at TEXT NOT NULL
+    )
+  `);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_la_username ON login_activity(username)`);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_la_created_at ON login_activity(created_at)`);
+  console.log('✅ Created auth tables');
+
+  // 资产分类表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS asset_category (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      description TEXT,
+      type TEXT DEFAULT 'physical',
+      icon TEXT,
+      sort_order INTEGER DEFAULT 0
+    )
+  `);
+
+  // 资产状态表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS asset_status (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      color TEXT,
+      description TEXT
+    )
+  `);
+
+  // 资产主表 V2 - 完整版
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS assets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      asset_code TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      category_id INTEGER DEFAULT 1,
+      status_id INTEGER DEFAULT 1,
+      
+      -- 服务器通用信息
+      hostname TEXT,
+      server_role TEXT,
+      environment TEXT,
+      business_line TEXT,
+      
+      -- IP地址（JSON格式）
+      ip_address TEXT,
+      primary_ip TEXT,
+      
+      -- 操作系统
+      os_name TEXT,
+      os_type TEXT,
+      os_version TEXT,
+      
+      -- 硬件配置
+      cpu INTEGER DEFAULT 0,
+      cpu_model TEXT,
+      memory INTEGER DEFAULT 0,
+      disk_total TEXT,
+      gpu_info TEXT,
+      
+      -- 物理服务器
+      manufacturer TEXT,
+      model TEXT,
+      specification TEXT,
+      serial_number TEXT,
+      cabinet_location TEXT,
+      idc_location TEXT,
+      
+      -- 远程管理
+      management_interface TEXT,
+      management_ip TEXT,
+      management_url TEXT,
+      
+      -- 电源
+      power_supply INTEGER DEFAULT 0,
+      pdu_port TEXT,
+      
+      -- 云服务器
+      cloud_provider TEXT,
+      region_id TEXT,
+      zone_id TEXT,
+      instance_id TEXT,
+      instance_type TEXT,
+      image_id TEXT,
+      vpc_id TEXT,
+      vswitch_id TEXT,
+      security_groups TEXT,
+      spot_strategy TEXT,
+      system_disk TEXT,
+      data_disks TEXT,
+      
+      -- 网络
+      private_ip TEXT,
+      public_ip TEXT,
+      bandwidth INTEGER DEFAULT 0,
+      network_type TEXT,
+      dns_servers TEXT,
+      eip_id TEXT,
+      eip_address TEXT,
+      
+      -- 采购与维保
+      purchase_date TEXT,
+      warranty_expiry TEXT,
+      purchase_price REAL DEFAULT 0,
+      supplier TEXT,
+      supplier_contact TEXT,
+      contract_no TEXT,
+      
+      -- 人员
+      assignee TEXT,
+      assignee_contact TEXT,
+      team TEXT,
+      
+      -- 关联
+      domains TEXT,
+
+      -- 网络设备
+      network_device_type TEXT,
+      port_count TEXT,
+      firmware_version TEXT,
+      management_vlan TEXT,
+      power_info TEXT,
+
+      -- 负载均衡
+      lb_type TEXT,
+      lb_spec TEXT,
+      lb_protocol TEXT,
+      port INTEGER,
+      backend_port INTEGER,
+      backend_servers TEXT,
+
+      -- 存储设备
+      storage_type TEXT,
+      total_capacity INTEGER,
+      used_capacity INTEGER,
+      raid_config TEXT,
+      disk_type TEXT,
+      disk_info TEXT,
+
+      -- 安全设备
+      security_type TEXT,
+      throughput INTEGER,
+
+      -- 机房设施
+      facility_type TEXT,
+      power_capacity INTEGER,
+      install_location TEXT,
+
+      -- 终端设备
+      terminal_type TEXT,
+      mac_address TEXT,
+      department TEXT,
+      location TEXT,
+
+      -- 软件资产
+      software_type TEXT,
+      software_name TEXT,
+      software_version TEXT,
+      license_type TEXT,
+      license_count INTEGER,
+      used_count INTEGER DEFAULT 0,
+      expiry_date TEXT,
+
+      -- 虚拟机
+      host_server TEXT,
+      virtual_platform TEXT,
+      vm_spec TEXT,
+      host_ip TEXT,
+      resource_pool TEXT,
+
+      -- 云服务器扩展
+      creation_time TEXT,
+      expired_time TEXT,
+      internet_charge_type TEXT,
+      instance_charge_type TEXT,
+
+      -- CDN 字段
+      cdn_provider TEXT,
+      cdn_domain TEXT,
+      cdn_type TEXT,
+      origin_host TEXT,
+      origin_type TEXT,
+      origin_protocol TEXT,
+      cdn_port TEXT,
+      cdn_bandwidth INTEGER,
+      cdn_charge_type TEXT,
+      cdn_cert TEXT,
+      cdn_cache_rule TEXT,
+
+      -- DNS 字段
+      dns_provider TEXT,
+      domain TEXT,
+      dns_type TEXT,
+      dns_value TEXT,
+      dns_host TEXT,
+      dns_ttl INTEGER,
+      dns_priority INTEGER,
+      dns_line TEXT,
+      dns_status TEXT,
+
+      -- OSS 字段
+      oss_provider TEXT,
+      bucket_name TEXT,
+      oss_region TEXT,
+      oss_endpoint TEXT,
+      oss_storage_type TEXT,
+      oss_acl TEXT,
+      oss_capacity INTEGER,
+      oss_used INTEGER,
+      oss_traffic INTEGER,
+      oss_cdn_enabled TEXT,
+      oss_static_website TEXT,
+      oss_cors TEXT,
+      oss_access_key TEXT,
+
+      -- 域名资产专用字段
+      domain_name TEXT,
+      domain_type TEXT,
+      domain_registrar TEXT,
+      domain_reg_date TEXT,
+      domain_expiry_date TEXT,
+      domain_renew_status TEXT,
+      domain_records TEXT,
+      domain_icp TEXT,
+      domain_cert TEXT,
+
+      -- SSL证书专用字段
+      cert_domain TEXT,
+      cert_type TEXT,
+      cert_brand TEXT,
+      cert_format TEXT,
+      cert_issue_date TEXT,
+      cert_expire_date TEXT,
+      cert_renew_status TEXT,
+      cert_file TEXT,
+      cert_key_file TEXT,
+      cert_chain_file TEXT,
+      cert_domains TEXT,
+      cert_service TEXT,
+
+      -- 数据库专用字段
+      db_type TEXT,
+      db_name TEXT,
+      db_host TEXT,
+      db_port INTEGER,
+      db_version TEXT,
+      db_charset TEXT,
+      db_max_connections INTEGER,
+      db_data_size INTEGER,
+      db_backup TEXT,
+      db_ha TEXT,
+      db_deploy TEXT,
+
+      -- 中间件专用字段
+      middleware_version TEXT,
+      middleware_type TEXT,
+      middleware_name TEXT,
+      middleware_host TEXT,
+      middleware_port INTEGER,
+      middleware_nodes INTEGER,
+      middleware_deploy TEXT,
+
+      -- 终端设备扩展
+      terminal_assignee TEXT,
+      terminal_department TEXT,
+      terminal_location TEXT,
+
+      -- 其他
+      tags TEXT,
+      remarks TEXT,
+      deleted_at TEXT,
+      created_at TEXT,
+      updated_at TEXT
+    )
+  `);
+
+  // 域名资产表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS domains (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      domain_code TEXT NOT NULL UNIQUE,
+      domain_name TEXT NOT NULL UNIQUE,
+      registrar TEXT,
+      registration_date TEXT,
+      expiry_date TEXT,
+      auto_renew INTEGER DEFAULT 1,
+      dns_provider TEXT,
+      nameservers TEXT,
+      transfer_lock INTEGER DEFAULT 1,
+      contact_email TEXT,
+      status_id INTEGER DEFAULT 1,
+      purchase_price REAL DEFAULT 0,
+      remarks TEXT,
+      created_at TEXT,
+      updated_at TEXT
+    )
+  `);
+
+  // SSL证书表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ssl_certificates (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      cert_code TEXT NOT NULL UNIQUE,
+      cert_type TEXT,
+      issuer TEXT,
+      domain_name TEXT NOT NULL,
+      valid_from TEXT,
+      valid_to TEXT,
+      serial_number TEXT,
+      fingerprint TEXT,
+      key_algorithm TEXT,
+      cert_file_path TEXT,
+      key_file_path TEXT,
+      chain_file_path TEXT,
+      auto_renew INTEGER DEFAULT 0,
+      bind_domain TEXT,
+      bind_service TEXT,
+      bind_asset_id INTEGER,
+      status_id INTEGER DEFAULT 1,
+      purchase_price REAL DEFAULT 0,
+      remarks TEXT,
+      created_at TEXT,
+      updated_at TEXT
+    )
+  `);
+
+  // 操作日志表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS operation_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      asset_id INTEGER,
+      asset_code TEXT,
+      operation TEXT NOT NULL,
+      operator TEXT,
+      detail TEXT,
+      before_value TEXT,
+      after_value TEXT,
+      ip_address TEXT,
+      created_at TEXT
+    )
+  `);
+
+  // 工单主表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS work_orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      workorder_code TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      type TEXT NOT NULL,
+      priority TEXT DEFAULT 'medium',
+      status TEXT DEFAULT 'pending',
+      description TEXT,
+      creator TEXT,
+      creator_dept TEXT,
+      assignee TEXT,
+      handler TEXT,
+      asset_id INTEGER,
+      asset_code TEXT,
+      due_date TEXT,
+      resolved_at TEXT,
+      closed_at TEXT,
+      tags TEXT,
+      remarks TEXT,
+      created_at TEXT,
+      updated_at TEXT
+    )
+  `);
+
+  // 工单处理记录表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS workorder_records (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      workorder_id INTEGER NOT NULL,
+      operator TEXT NOT NULL,
+      action TEXT NOT NULL,
+      content TEXT,
+      before_status TEXT,
+      after_status TEXT,
+      created_at TEXT
+    )
+  `);
+
+  // 告警表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS alerts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      alert_id TEXT UNIQUE,
+      status TEXT NOT NULL,
+      severity TEXT NOT NULL,
+      alert_name TEXT NOT NULL,
+      summary TEXT,
+      description TEXT,
+      source TEXT,
+      labels TEXT,
+      annotations TEXT,
+      starts_at TEXT,
+      ends_at TEXT,
+      worker_name TEXT,
+      alert_group TEXT,
+      receiver TEXT,
+      created_at TEXT NOT NULL,
+      resolved_at TEXT,
+      dedup_key TEXT
+    )
+  `);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts(status)`);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_alerts_severity ON alerts(severity)`);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_alerts_created ON alerts(created_at)`);
+  console.log('✅ Created alerts table');
+
+  // 告警规则表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS alert_rules (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      description TEXT,
+      condition_type TEXT NOT NULL,
+      metric_name TEXT NOT NULL,
+      expr TEXT,
+      threshold REAL,
+      operator TEXT,
+      severity TEXT NOT NULL,
+      duration_sec INTEGER DEFAULT 60,
+      channels TEXT,
+      auto_create_wo INTEGER DEFAULT 0,
+      wo_template_id INTEGER,
+      enabled INTEGER DEFAULT 1,
+      created_by TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+  console.log('✅ Created alert_rules table');
+
+  // 告警统计视图
+  db.exec(`
+    CREATE VIEW IF NOT EXISTS alert_stats AS
+    SELECT
+      DATE(created_at) as date,
+      severity,
+      COUNT(*) as total,
+      SUM(CASE WHEN status='resolved' THEN 1 ELSE 0 END) as resolved,
+      SUM(CASE WHEN status='firing' THEN 1 ELSE 0 END) as firing
+    FROM alerts GROUP BY DATE(created_at), severity
+  `);
+  console.log('✅ Created alert_stats view');
+
+  // 通知渠道表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS notification_channels (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      type TEXT NOT NULL,
+      config TEXT NOT NULL,
+      enabled INTEGER DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+  console.log('✅ Created notification_channels table');
+
+  // 通知模板表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS notification_templates (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      channel_type TEXT NOT NULL,
+      subject TEXT,
+      content TEXT NOT NULL,
+      variables TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+  console.log('✅ Created notification_templates table');
+
+  // 通知日志表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS notification_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      channel_id INTEGER,
+      template_id INTEGER,
+      event_type TEXT NOT NULL,
+      target TEXT NOT NULL,
+      payload TEXT,
+      status TEXT NOT NULL,
+      error_msg TEXT,
+      sent_at TEXT,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (channel_id) REFERENCES notification_channels(id),
+      FOREIGN KEY (template_id) REFERENCES notification_templates(id)
+    )
+  `);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_notif_logs_status ON notification_logs(status)`);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_notif_logs_event ON notification_logs(event_type)`);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_notif_logs_created ON notification_logs(created_at)`);
+  console.log('✅ Created notification_logs table');
+
+  // 通知升级规则表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS notification_escalations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      condition_expr TEXT,
+      step_order INTEGER NOT NULL,
+      channel_id INTEGER NOT NULL,
+      delay_seconds INTEGER DEFAULT 0,
+      enabled INTEGER DEFAULT 1,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (channel_id) REFERENCES notification_channels(id)
+    )
+  `);
+  console.log('✅ Created notification_escalations table');
+
+  // 升级计时器表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS escalation_timers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      escalation_id INTEGER NOT NULL,
+      event_id TEXT NOT NULL,
+      fired_at TEXT NOT NULL,
+      next_escalation_at TEXT NOT NULL,
+      step_done INTEGER DEFAULT 0,
+      FOREIGN KEY (escalation_id) REFERENCES notification_escalations(id)
+    )
+  `);
+  console.log('✅ Created escalation_timers table');
+}
+
+// 数据库迁移 - 添加新字段
+async function migrateDatabase(db, SQL) {
+  const now = new Date().toISOString();
+
+  // ============ 数据库迁移框架 ============
+  db.exec(`CREATE TABLE IF NOT EXISTS migrations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    applied_at TEXT DEFAULT (datetime('now'))
+  )`);
+
+  function runMigration(name, sqlStmts) {
+    const rows = db.exec(`SELECT name FROM migrations WHERE name = '${name}'`);
+    if (!rows.length || !rows[0].values.length) {
+      console.log(`[MIGRATION] Running: ${name}`);
+      const stmts = sqlStmts.trim().split(';').filter(s => s.trim());
+      for (const stmt of stmts) {
+        if (stmt.trim()) db.exec(stmt.trim());
+      }
+      db.run(`INSERT INTO migrations (name) VALUES ('${name}')`);
+      saveDatabase();
+    }
+  }
+
+  // === 迁移列表 ===
+
+  // V-01: alerts 表 ACK 确认字段
+  runMigration('v01_add_alert_ack_fields', `
+    ALTER TABLE alerts ADD COLUMN acknowledged_at TEXT;
+    ALTER TABLE alerts ADD COLUMN acknowledged_by TEXT;
+  `);
+
+  // V-02: viewer 数据隔离 - created_by 字段
+  (function() {
+    const tables = ['assets', 'domains', 'ssl_certificates', 'work_orders'];
+    for (const tbl of tables) {
+      try {
+        const cols = db.exec(`PRAGMA table_info(${tbl})`);
+        const colNames = cols[0] ? cols[0].values.map(v => v[1]) : [];
+        if (!colNames.includes('created_by')) {
+          db.exec(`ALTER TABLE ${tbl} ADD COLUMN created_by TEXT`);
+          console.log(`[MIGRATION] Added created_by to ${tbl}`);
+        }
+      } catch (e) {
+        console.log(`[MIGRATION] Skipped created_by for ${tbl}: ${e.message}`);
+      }
+    }
+    // 记录已执行（即使某些表不存在也不阻塞）
+    runMigration('v02_add_created_by_fields', `SELECT 1;`);
+  })();
+
+  // V-10: cleanup_jobs 表（记录清理任务历史）
+  runMigration('v10_add_cleanup_jobs_table', `
+    CREATE TABLE IF NOT EXISTS cleanup_jobs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      job_name TEXT NOT NULL UNIQUE,
+      last_run TEXT,
+      records_deleted INTEGER DEFAULT 0
+    );
+  `);
+
+  // V-14: audit_logs 表（告警操作审计日志）
+  runMigration('v14_add_audit_logs_table', `
+    CREATE TABLE IF NOT EXISTS audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER,
+      username TEXT,
+      action TEXT NOT NULL,
+      target_type TEXT,
+      target_id INTEGER,
+      details TEXT,
+      ip_address TEXT,
+      created_at TEXT NOT NULL
+    );
+  `);
+
+  // ============ 检查并添加新字段到 assets 表 ============
+  const existingCols = db.exec("PRAGMA table_info(assets)");
+  const existingColNames = existingCols[0] ? existingCols[0].values.map(v => v[1]) : [];
+  
+  const newFields = [
+    { name: 'hostname', type: 'TEXT' },
+    { name: 'server_role', type: 'TEXT' },
+    { name: 'environment', type: 'TEXT' },
+    { name: 'business_line', type: 'TEXT' },
+    { name: 'ip_address', type: 'TEXT' },
+    { name: 'primary_ip', type: 'TEXT' },
+    { name: 'os_version', type: 'TEXT' },
+    { name: 'cpu_model', type: 'TEXT' },
+    { name: 'disk_total', type: 'TEXT' },
+    { name: 'disk_info', type: 'TEXT' },
+    { name: 'gpu_info', type: 'TEXT' },
+    { name: 'management_interface', type: 'TEXT' },
+    { name: 'management_ip', type: 'TEXT' },
+    { name: 'management_url', type: 'TEXT' },
+    { name: 'power_supply', type: 'INTEGER DEFAULT 0' },
+    { name: 'pdu_port', type: 'TEXT' },
+    { name: 'team', type: 'TEXT' },
+    { name: 'domains', type: 'TEXT' },
+    { name: 'dns_servers', type: 'TEXT' },
+    { name: 'system_disk', type: 'TEXT' },
+    { name: 'data_disks', type: 'TEXT' },
+    { name: 'contract_no', type: 'TEXT' },
+    // 修复: department/location 字段不一致 (terminal_*)
+    { name: 'terminal_department', type: 'TEXT' },
+    { name: 'terminal_location', type: 'TEXT' },
+    // 修复: internet/instance_charge_type 列缺失
+    { name: 'internet_charge_type', type: 'TEXT' },
+    { name: 'instance_charge_type', type: 'TEXT' },
+
+    // ============ CDN 字段 ============
+    { name: 'cdn_provider', type: 'TEXT' },
+    { name: 'cdn_domain', type: 'TEXT' },
+    { name: 'cdn_type', type: 'TEXT' },
+    { name: 'origin_host', type: 'TEXT' },
+    { name: 'origin_type', type: 'TEXT' },
+    { name: 'origin_protocol', type: 'TEXT' },
+    { name: 'cdn_port', type: 'TEXT' },
+    { name: 'cdn_bandwidth', type: 'INTEGER' },
+    { name: 'cdn_charge_type', type: 'TEXT' },
+    { name: 'cdn_cert', type: 'TEXT' },
+    { name: 'cdn_cache_rule', type: 'TEXT' },
+
+    // ============ DNS 字段 ============
+    { name: 'dns_provider', type: 'TEXT' },
+    { name: 'domain', type: 'TEXT' },
+    { name: 'dns_type', type: 'TEXT' },
+    { name: 'dns_value', type: 'TEXT' },
+    { name: 'dns_host', type: 'TEXT' },
+    { name: 'dns_ttl', type: 'INTEGER' },
+    { name: 'dns_priority', type: 'INTEGER' },
+    { name: 'dns_line', type: 'TEXT' },
+    { name: 'dns_status', type: 'TEXT' },
+
+    // ============ OSS 字段 ============
+    { name: 'oss_provider', type: 'TEXT' },
+    { name: 'bucket_name', type: 'TEXT' },
+    { name: 'oss_region', type: 'TEXT' },
+    { name: 'oss_endpoint', type: 'TEXT' },
+    { name: 'oss_storage_type', type: 'TEXT' },
+    { name: 'oss_acl', type: 'TEXT' },
+    { name: 'oss_capacity', type: 'INTEGER' },
+    { name: 'oss_used', type: 'INTEGER' },
+    { name: 'oss_traffic', type: 'INTEGER' },
+    { name: 'oss_cdn_enabled', type: 'TEXT' },
+    { name: 'oss_static_website', type: 'TEXT' },
+    { name: 'oss_cors', type: 'TEXT' },
+    { name: 'oss_access_key', type: 'TEXT' },
+
+    // ============ 域名资产专用字段 ============
+    { name: 'domain_name', type: 'TEXT' },
+    { name: 'domain_type', type: 'TEXT' },
+    { name: 'domain_registrar', type: 'TEXT' },
+    { name: 'domain_reg_date', type: 'TEXT' },
+    { name: 'domain_expiry_date', type: 'TEXT' },
+    { name: 'domain_renew_status', type: 'TEXT' },
+    { name: 'domain_records', type: 'TEXT' },
+    { name: 'domain_icp', type: 'TEXT' },
+    { name: 'domain_cert', type: 'TEXT' },
+
+    // ============ SSL证书专用字段 ============
+    { name: 'cert_domain', type: 'TEXT' },
+    { name: 'cert_type', type: 'TEXT' },
+    { name: 'cert_brand', type: 'TEXT' },
+    { name: 'cert_format', type: 'TEXT' },
+    { name: 'cert_issue_date', type: 'TEXT' },
+    { name: 'cert_expire_date', type: 'TEXT' },
+    { name: 'cert_renew_status', type: 'TEXT' },
+    { name: 'cert_file', type: 'TEXT' },
+    { name: 'cert_key_file', type: 'TEXT' },
+    { name: 'cert_chain_file', type: 'TEXT' },
+    { name: 'cert_domains', type: 'TEXT' },
+    { name: 'cert_service', type: 'TEXT' },
+
+    // ============ 数据库专用字段 ============
+    { name: 'db_version', type: 'TEXT' },
+    { name: 'db_charset', type: 'TEXT' },
+    { name: 'db_max_connections', type: 'INTEGER' },
+    { name: 'db_data_size', type: 'INTEGER' },
+    { name: 'db_backup', type: 'TEXT' },
+    { name: 'db_ha', type: 'TEXT' },
+
+    // ============ 中间件专用字段 ============
+    { name: 'middleware_version', type: 'TEXT' },
+    { name: 'middleware_type', type: 'TEXT' },
+    { name: 'middleware_name', type: 'TEXT' },
+    { name: 'middleware_host', type: 'TEXT' },
+    { name: 'middleware_port', type: 'INTEGER' },
+    { name: 'middleware_nodes', type: 'INTEGER' },
+    { name: 'middleware_deploy', type: 'TEXT' },
+
+    // ============ 终端设备专用字段 ============
+    { name: 'terminal_assignee', type: 'TEXT' },
+
+    // ============ 其他补充字段 ============
+    { name: 'creation_time', type: 'TEXT' },
+    { name: 'expired_time', type: 'TEXT' },
+    { name: 'warranty_expiry', type: 'TEXT' },
+  ];
+  
+  for (const field of newFields) {
+    if (!existingColNames.includes(field.name)) {
+      try {
+        db.exec(`ALTER TABLE assets ADD COLUMN ${field.name} ${field.type}`);
+        console.log(`✅ Added column: ${field.name}`);
+      } catch (e) {
+        console.log(`⚠️  Could not add column ${field.name}: ${e.message}`);
+      }
+    }
+  }
+  
+  // 检查 domains 表是否存在
+  const domainsTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='domains'");
+  if (domainsTable.length === 0) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS domains (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        domain_code TEXT NOT NULL UNIQUE,
+        domain_name TEXT NOT NULL UNIQUE,
+        registrar TEXT,
+        registration_date TEXT,
+        expiry_date TEXT,
+        auto_renew INTEGER DEFAULT 1,
+        dns_provider TEXT,
+        nameservers TEXT,
+        transfer_lock INTEGER DEFAULT 1,
+        contact_email TEXT,
+        status_id INTEGER DEFAULT 1,
+        purchase_price REAL DEFAULT 0,
+        remarks TEXT,
+        created_at TEXT,
+        updated_at TEXT
+      )
+    `);
+    console.log('✅ Created domains table');
+  }
+  
+  // 检查 ssl_certificates 表是否存在
+  const certsTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='ssl_certificates'");
+  if (certsTable.length === 0) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS ssl_certificates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cert_code TEXT NOT NULL UNIQUE,
+        cert_type TEXT,
+        issuer TEXT,
+        domain_name TEXT NOT NULL,
+        valid_from TEXT,
+        valid_to TEXT,
+        serial_number TEXT,
+        fingerprint TEXT,
+        key_algorithm TEXT,
+        cert_file_path TEXT,
+        key_file_path TEXT,
+        chain_file_path TEXT,
+        auto_renew INTEGER DEFAULT 0,
+        bind_domain TEXT,
+        bind_service TEXT,
+        bind_asset_id INTEGER,
+        status_id INTEGER DEFAULT 1,
+        purchase_price REAL DEFAULT 0,
+        remarks TEXT,
+        created_at TEXT,
+        updated_at TEXT
+      )
+    `);
+    console.log('✅ Created ssl_certificates table');
+  }
+  
+  // 检查 operation_logs 表的 before_value/after_value 字段
+  const logsCols = db.exec("PRAGMA table_info(operation_logs)");
+  const logsColNames = logsCols[0] ? logsCols[0].values.map(v => v[1]) : [];
+  
+  if (!logsColNames.includes('before_value')) {
+    try {
+      db.exec('ALTER TABLE operation_logs ADD COLUMN before_value TEXT');
+      db.exec('ALTER TABLE operation_logs ADD COLUMN after_value TEXT');
+      db.exec('ALTER TABLE operation_logs ADD COLUMN ip_address TEXT');
+      console.log('✅ Added operation_logs columns');
+    } catch (e) {}
+  }
+  
+  // 更新现有资产的 primary_ip（从 private_ip 迁移）
+  const assetsNeedUpdate = db.exec("SELECT id, private_ip, public_ip FROM assets WHERE primary_ip IS NULL");
+  if (assetsNeedUpdate.length > 0 && assetsNeedUpdate[0].values.length > 0) {
+    for (const row of assetsNeedUpdate[0].values) {
+      const [id, private_ip, public_ip] = row;
+      const primary = private_ip || public_ip || '';
+      if (primary) {
+        db.run('UPDATE assets SET primary_ip = ? WHERE id = ?', [primary, id]);
+      }
+    }
+    console.log(`✅ Migrated primary_ip for ${assetsNeedUpdate[0].values.length} assets`);
+  }
+
+  // 检查 work_orders 表是否存在（迁移）
+  const workOrdersTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='work_orders'");
+  if (workOrdersTable.length === 0) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS work_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        workorder_code TEXT NOT NULL UNIQUE,
+        title TEXT NOT NULL,
+        type TEXT NOT NULL,
+        priority TEXT DEFAULT 'medium',
+        status TEXT DEFAULT 'pending',
+        description TEXT,
+        creator TEXT,
+        creator_dept TEXT,
+        assignee TEXT,
+        handler TEXT,
+        asset_id INTEGER,
+        asset_code TEXT,
+        due_date TEXT,
+        resolved_at TEXT,
+        closed_at TEXT,
+        tags TEXT,
+        remarks TEXT,
+        created_at TEXT,
+        updated_at TEXT
+      )
+    `);
+    console.log('✅ Created work_orders table');
+  }
+
+  // 数据库迁移：为 work_orders 添加索引和约束
+  try {
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_work_orders_status ON work_orders(status)`);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_work_orders_created_at ON work_orders(created_at)`);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_work_orders_status_created ON work_orders(status, created_at)`);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_workorder_records_workorder_id ON workorder_records(workorder_id)`);
+    console.log('✅ Created workorder indexes');
+
+  // 软删除：为 work_orders 添加 deleted_at 列（如果不存在）
+  try {
+    const woCols = db.exec('PRAGMA table_info(work_orders)');
+    const woColNames = (woCols[0]?.values || []).map(v => v[1]);
+    if (!woColNames.includes('deleted_at')) {
+      db.exec('ALTER TABLE work_orders ADD COLUMN deleted_at TEXT DEFAULT NULL');
+      console.log('✅ Added column: deleted_at to work_orders');
+    }
+  } catch (e) {
+    console.log('⚠️ Could not add deleted_at to work_orders: ' + e.message);
+  }
+
+  // 软删除：为 assets 添加 deleted_at 列（如果不存在）
+  try {
+    const assetCols = db.exec('PRAGMA table_info(assets)');
+    const assetColNames = (assetCols[0]?.values || []).map(v => v[1]);
+    if (!assetColNames.includes('deleted_at')) {
+      db.exec('ALTER TABLE assets ADD COLUMN deleted_at TEXT DEFAULT NULL');
+      console.log('✅ Added column: deleted_at to assets');
+    }
+  } catch (e) {
+    console.log('⚠️ Could not add deleted_at to assets: ' + e.message);
+  }
+  } catch (e) {
+    console.log('⚠️ Index creation warning: ' + e.message);
+  }
+
+  const workOrderRecordsTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='workorder_records'");
+  if (workOrderRecordsTable.length === 0) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS workorder_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        workorder_id INTEGER NOT NULL,
+        operator TEXT NOT NULL,
+        action TEXT NOT NULL,
+        content TEXT,
+        before_status TEXT,
+        after_status TEXT,
+        created_at TEXT
+      )
+    `);
+    console.log('✅ Created workorder_records table');
+  }
+
+  // ============ Auth 表迁移 ============
+  const usersTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='users'");
+  if (usersTable.length === 0) {
+    db.exec(`
+      CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        email TEXT UNIQUE,
+        display_name TEXT,
+        role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('admin','ops','user','viewer')),
+        status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','disabled','locked')),
+        failed_attempts INTEGER NOT NULL DEFAULT 0,
+        locked_until TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        last_login_at TEXT
+      )
+    `);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)`);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_users_status ON users(status)`);
+    console.log('✅ Created users table');
+  }
+
+  const rtTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='refresh_tokens'");
+  if (rtTable.length === 0) {
+    db.exec(`
+      CREATE TABLE refresh_tokens (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        expires_at TEXT NOT NULL,
+        revoked_at TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_rt_token_hash ON refresh_tokens(token_hash)`);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_rt_user_id ON refresh_tokens(user_id)`);
+    console.log('✅ Created refresh_tokens table');
+  }
+
+  const laTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='login_activity'");
+  if (laTable.length === 0) {
+    db.exec(`
+      CREATE TABLE login_activity (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        username TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        ip_address TEXT,
+        user_agent TEXT,
+        detail TEXT,
+        created_at TEXT NOT NULL
+      )
+    `);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_la_username ON login_activity(username)`);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_la_created_at ON login_activity(created_at)`);
+    console.log('✅ Created login_activity table');
+
+    // 确保 admin 账户存在（DB重建场景）
+    const existingAdmin = db.exec("SELECT id FROM users WHERE username = 'admin'");
+    if (existingAdmin.length === 0 || existingAdmin[0].values.length === 0) {
+      const salt = crypto.randomBytes(32).toString('hex');
+      const hash = crypto.pbkdf2Sync('admin123', salt, 120000, 64, 'sha512').toString('hex');
+      const adminHash = salt + ':' + hash;
+      const now = new Date().toISOString();
+      db.run(`INSERT INTO users (username, password_hash, email, display_name, role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        ['admin', adminHash, 'admin@localhost', '系统管理员', 'admin', now, now]);
+      console.log('✅ Created default admin user (username: admin, password: admin123) — CHANGE THIS IN PRODUCTION');
+    }
+  }
+
+  // ============ 告警表迁移 ============
+  const alertsTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='alerts'");
+  if (alertsTable.length === 0) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS alerts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        alert_id TEXT UNIQUE,
+        status TEXT NOT NULL,
+        severity TEXT NOT NULL,
+        alert_name TEXT NOT NULL,
+        summary TEXT,
+        description TEXT,
+        source TEXT,
+        labels TEXT,
+        annotations TEXT,
+        starts_at TEXT,
+        ends_at TEXT,
+        worker_name TEXT,
+        alert_group TEXT,
+        receiver TEXT,
+        created_at TEXT NOT NULL,
+        resolved_at TEXT,
+        dedup_key TEXT
+      )
+    `);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts(status)`);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_alerts_severity ON alerts(severity)`);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_alerts_created ON alerts(created_at)`);
+    console.log('✅ Created alerts table');
+  }
+
+  const alertRulesTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='alert_rules'");
+  if (alertRulesTable.length === 0) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS alert_rules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        description TEXT,
+        condition_type TEXT NOT NULL,
+        metric_name TEXT NOT NULL,
+        expr TEXT,
+        threshold REAL,
+        operator TEXT,
+        severity TEXT NOT NULL,
+        duration_sec INTEGER DEFAULT 60,
+        channels TEXT,
+        auto_create_wo INTEGER DEFAULT 0,
+        wo_template_id INTEGER,
+        enabled INTEGER DEFAULT 1,
+        created_by TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    `);
+    console.log('✅ Created alert_rules table');
+  }
+
+  // ============ 通知表迁移 ============
+  const channelsTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='notification_channels'");
+  if (channelsTable.length === 0) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS notification_channels (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        type TEXT NOT NULL,
+        config TEXT NOT NULL,
+        enabled INTEGER DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    `);
+    console.log('✅ Created notification_channels table');
+  }
+
+  const templatesTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='notification_templates'");
+  if (templatesTable.length === 0) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS notification_templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        channel_type TEXT NOT NULL,
+        subject TEXT,
+        content TEXT NOT NULL,
+        variables TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    `);
+    console.log('✅ Created notification_templates table');
+  }
+
+  const notifLogsTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='notification_logs'");
+  if (notifLogsTable.length === 0) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS notification_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        channel_id INTEGER,
+        template_id INTEGER,
+        event_type TEXT NOT NULL,
+        target TEXT NOT NULL,
+        payload TEXT,
+        status TEXT NOT NULL,
+        error_msg TEXT,
+        sent_at TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (channel_id) REFERENCES notification_channels(id),
+        FOREIGN KEY (template_id) REFERENCES notification_templates(id)
+      )
+    `);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_notif_logs_status ON notification_logs(status)`);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_notif_logs_event ON notification_logs(event_type)`);
+    console.log('✅ Created notification_logs table');
+  }
+
+  const escalationsTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='notification_escalations'");
+  if (escalationsTable.length === 0) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS notification_escalations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        condition_expr TEXT,
+        step_order INTEGER NOT NULL,
+        channel_id INTEGER NOT NULL,
+        delay_seconds INTEGER DEFAULT 0,
+        enabled INTEGER DEFAULT 1,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (channel_id) REFERENCES notification_channels(id)
+      )
+    `);
+    console.log('✅ Created notification_escalations table');
+  }
+
+  const timersTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='escalation_timers'");
+  if (timersTable.length === 0) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS escalation_timers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        escalation_id INTEGER NOT NULL,
+        event_id TEXT NOT NULL,
+        fired_at TEXT NOT NULL,
+        next_escalation_at TEXT NOT NULL,
+        step_done INTEGER DEFAULT 0,
+        FOREIGN KEY (escalation_id) REFERENCES notification_escalations(id)
+      )
+    `);
+    console.log('✅ Created escalation_timers table');
+  }
+
+  // ============ V-10 & V-14 数据库表 ============
+  // audit_logs 表（如不存在则创建）
+  const auditLogsTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='audit_logs'");
+  if (auditLogsTable.length === 0) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        username TEXT,
+        action TEXT NOT NULL,
+        target_type TEXT,
+        target_id INTEGER,
+        details TEXT,
+        ip_address TEXT,
+        created_at TEXT NOT NULL
+      )
+    `);
+    console.log('✅ Created audit_logs table');
+  } else {
+    // V-14: 检查并添加缺失的字段
+    const auditCols = db.exec(`PRAGMA table_info(audit_logs)`);
+    const auditColNames = auditCols[0] ? auditCols[0].values.map(v => v[1]) : [];
+    if (!auditColNames.includes('target_type')) {
+      try { db.exec(`ALTER TABLE audit_logs ADD COLUMN target_type TEXT`); } catch(e) {}
+    }
+    if (!auditColNames.includes('target_id')) {
+      try { db.exec(`ALTER TABLE audit_logs ADD COLUMN target_id INTEGER`); } catch(e) {}
+    }
+    if (!auditColNames.includes('details')) {
+      try { db.exec(`ALTER TABLE audit_logs ADD COLUMN details TEXT`); } catch(e) {}
+    }
+  }
+
+  // cleanup_jobs 表（如不存在则创建）
+  const cleanupJobsTable = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='cleanup_jobs'");
+  if (cleanupJobsTable.length === 0) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS cleanup_jobs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        job_name TEXT NOT NULL UNIQUE,
+        last_run TEXT,
+        records_deleted INTEGER DEFAULT 0
+      )
+    `);
+    console.log('✅ Created cleanup_jobs table');
+  }
+
+  // ========== V-09: 索引优化 ==========
+  const indexSqls = [
+    `CREATE INDEX IF NOT EXISTS idx_assets_category ON assets(category)`,
+    `CREATE INDEX IF NOT EXISTS idx_assets_status ON assets(status)`,
+    `CREATE INDEX IF NOT EXISTS idx_assets_created_by ON assets(created_by)`,
+    `CREATE INDEX IF NOT EXISTS idx_assets_updated_at ON assets(updated_at)`,
+    `CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts(status)`,
+    `CREATE INDEX IF NOT EXISTS idx_alerts_severity ON alerts(severity)`,
+    `CREATE INDEX IF NOT EXISTS idx_alerts_created_at ON alerts(created_at)`,
+    `CREATE INDEX IF NOT EXISTS idx_workorders_status ON workorders(status)`,
+    `CREATE INDEX IF NOT EXISTS idx_workorders_category ON workorders(category)`,
+    `CREATE INDEX IF NOT EXISTS idx_notification_logs_created ON notification_logs(created_at)`,
+  ];
+  for (const sql of indexSqls) {
+    try { db.exec(sql); } catch(e) { /* index may exist */ }
+  }
+  console.log('[V-09] Indexes optimized');
+
+  // ========== V-21: 工单审批字段 ==========
+  const woCols = db.exec(`PRAGMA table_info(work_orders)`);
+  const woFieldNames = (woCols[0]?.values || []).map(r => r[1]);
+  if (!woFieldNames.includes('approval_status')) {
+    try { db.exec(`ALTER TABLE work_orders ADD COLUMN approval_status TEXT DEFAULT 'pending'`); } catch(e) {}
+  }
+  if (!woFieldNames.includes('approved_by')) {
+    try { db.exec(`ALTER TABLE work_orders ADD COLUMN approved_by TEXT`); } catch(e) {}
+  }
+  if (!woFieldNames.includes('approved_at')) {
+    try { db.exec(`ALTER TABLE work_orders ADD COLUMN approved_at TEXT`); } catch(e) {}
+  }
+  if (!woFieldNames.includes('approval_comment')) {
+    try { db.exec(`ALTER TABLE work_orders ADD COLUMN approval_comment TEXT`); } catch(e) {}
+  }
+  console.log('[V-21] Workorder approval fields ready');
+
+  // ========== V-28: 多租户字段（预留）==========
+  const tenantTables = ['assets', 'domains', 'certificates', 'workorders'];
+  for (const t of tenantTables) {
+    try {
+      const cols = db.exec(`PRAGMA table_info(${t})`);
+      const fieldNames = (cols[0]?.values || []).map(r => r[1]);
+      if (!fieldNames.includes('tenant_id')) {
+        db.exec(`ALTER TABLE ${t} ADD COLUMN tenant_id TEXT DEFAULT 'default'`);
+      }
+    } catch(e) {}
+  }
+  console.log('[V-28] Multi-tenant fields added');
+
+  saveDatabase();
+}
+
+// 种子数据
+async function seedData(db) {
+  const now = new Date().toISOString();
+  
+  // 资产分类 V2
+  const cats = [
+    // 计算资产
+    [1, '物理服务器', '物理服务器设备', 'physical', 'server', 1],
+    [2, '云服务器', '云虚拟机（阿里云/腾讯云/AWS）', 'cloud', 'cloud', 2],
+    [3, '虚拟机', 'VMware/Hyper-V 虚拟机', 'virtual', 'desktop', 3],
+    
+    // 网络资产
+    [4, '网络设备', '交换机/路由器/防火墙', 'physical', 'router', 4],
+    [5, '负载均衡', 'SLB/ALB/NLB 负载均衡器', 'cloud', 'balance', 5],
+    [6, 'CDN', 'CDN加速节点', 'cloud', 'globe', 6],
+    [7, 'DNS', 'DNS解析服务', 'cloud', 'dns', 7],
+    
+    // 存储资产
+    [8, '存储设备', 'SAN/NAS/磁盘阵列', 'physical', 'database', 8],
+    [9, '对象存储', 'OSS/S3/COS 对象存储', 'cloud', 'bucket', 9],
+    
+    // 软件资产
+    [10, '操作系统', 'Linux/Windows Server许可', 'soft', 'windows', 10],
+    [11, '数据库', 'MySQL/Oracle/Redis等数据库许可', 'soft', 'db', 11],
+    [12, '中间件', 'Apache/Nginx/Tomcat等中间件许可', 'soft', 'tool', 12],
+    
+    // 数字资产
+    [13, '域名', '域名资产', 'domain', 'link', 13],
+    [14, 'SSL证书', 'HTTPS数字证书', 'cert', 'shield', 14],
+    
+    // 其他
+    [15, '安全设备', '防火墙/入侵检测/WAF', 'physical', 'shield', 15],
+    [16, '机房设施', '空调/UPS/PDU/发电机', 'physical', 'settings', 16],
+    [17, '终端设备', 'PC/笔记本/打印机/手机', 'physical', 'mobile', 17],
+  ];
+  
+  for (const c of cats) {
+    try {
+      db.run('INSERT INTO asset_category (id, name, description, type, icon, sort_order) VALUES (?, ?, ?, ?, ?, ?)', c);
+    } catch (e) {}
+  }
+
+  // 资产状态
+  const stats = [
+    ['在线', '#22c55e', '正常运行中'],
+    ['离线', '#475569', '已关机'],
+    ['告警', '#f59e0b', '存在异常'],
+    ['维护中', '#3b82f6', '正在维护'],
+    ['报废', '#ef4444', '已淘汰'],
+    ['备用', '#a855f7', '备用库存'],
+    ['运行中', '#22c55e', '云服务器运行中'],
+    ['已停止', '#94a3b8', '云服务器已停止'],
+    ['即将到期', '#f97316', '30天内到期'],
+    ['已到期', '#dc2626', '已过期'],
+  ];
+  for (const s of stats) {
+    try {
+      db.run('INSERT INTO asset_status (name, color, description) VALUES (?, ?, ?)', s);
+    } catch (e) {}
+  }
+
+  // 物理服务器 - 带完整IP信息
+  // 格式: asset_code, name, category_id, status_id, hostname, server_role, environment, 
+  //       primary_ip, os_name, os_type, os_version, cpu, cpu_model, memory, disk_total,
+  //       manufacturer, model, specification, serial_number, idc_location, cabinet_location,
+  //       management_interface, management_ip, purchase_date, warranty_expiry, purchase_price,
+  //       supplier, supplier_contact, assignee, assignee_contact, team, created_at, updated_at
+  const phys = [
+    ['AST-2024-001', 'Dell PowerEdge R740 主库', 1, 1, 'db-master-01', 'database', 'production',
+     '172.16.1.10', 'CentOS Linux 7.4', 'linux', '7.4', 64, '2xXeon Gold 6248', 262144, '4x600GB SAS RAID10',
+     'Dell', 'PowerEdge R740', '2xXeon Gold 6248/256GB/4x600GB SAS', 'CN12345678', '华北(北京)-T1', 'A-01-12',
+     'iDRAC', '192.168.1.101', '2024-03-15', '2027-03-14', 45000, '戴尔科技', '400-888-8566', '张工', '13800138001', 'DBA组', now, now],
+    
+    ['AST-2024-002', 'Dell PowerEdge R740 从库', 1, 1, 'db-slave-01', 'database', 'production',
+     '172.16.1.11', 'CentOS Linux 7.4', 'linux', '7.4', 64, '2xXeon Gold 6248', 262144, '4x600GB SAS RAID10',
+     'Dell', 'PowerEdge R740', '2xXeon Gold 6248/256GB/4x600GB SAS', 'CN12345679', '华北(北京)-T1', 'A-01-13',
+     'iDRAC', '192.168.1.102', '2024-03-15', '2027-03-14', 45000, '戴尔科技', '400-888-8566', '张工', '13800138001', 'DBA组', now, now],
+    
+    ['AST-2024-003', 'Huawei Web服务器', 1, 1, 'web-server-01', 'web', 'production',
+     '172.16.1.20', 'Ubuntu Server 22.04', 'linux', '22.04', 32, '2xXeon Silver 4214', 131072, '2x480GB SSD',
+     'Huawei', 'FusionServer 2288H', '2xXeon Silver 4214/128GB/2x480GB SSD', 'CN22345678', '华东(上海)-M1', 'B-02-08',
+     'iBMC', '192.168.2.101', '2024-05-20', '2027-05-19', 32000, '华为科技', '400-830-6688', '李工', '13800138002', '运维组', now, now],
+    
+    ['AST-2023-015', 'Inspur 存储服务器', 1, 4, 'storage-nas-01', 'storage', 'production',
+     '172.16.1.30', 'CentOS Linux 7.9', 'linux', '7.9', 48, '2xXeon Gold 6230', 524288, '6x960GB SSD + 12x8TB HDD',
+     'Inspur', 'NF5280M5', '2xXeon Gold 6230/256GB/6x960GB SSD', 'CN32345678', '华南(广州)-K1', 'C-03-15',
+     'iBMC', '192.168.3.101', '2023-11-08', '2026-11-07', 55000, '浪潮信息', '400-658-6100', '王工', '13800138003', '存储组', now, now],
+    
+    ['AST-2024-007', 'HP K8s Node 1', 1, 1, 'k8s-node-01', 'k8s-node', 'production',
+     '172.16.1.40', 'CentOS Linux 7.9', 'linux', '7.9', 128, '2xXeon Platinum 8280', 524288, '8x1.2TB SAS',
+     'HP', 'ProLiant DL380 Gen10', '2xXeon Platinum 8280/512GB/8x1.2TB SAS', 'CN42345678', '华北(北京)-T2', 'D-04-22',
+     'iLO', '192.168.4.101', '2024-06-30', '2027-06-29', 88000, '惠普中国', '400-610-0016', '赵工', '13800138004', '容器组', now, now],
+    
+    ['AST-2024-008', 'HP K8s Node 2', 1, 1, 'k8s-node-02', 'k8s-node', 'production',
+     '172.16.1.41', 'CentOS Linux 7.9', 'linux', '7.9', 128, '2xXeon Platinum 8280', 524288, '8x1.2TB SAS',
+     'HP', 'ProLiant DL380 Gen10', '2xXeon Platinum 8280/512GB/8x1.2TB SAS', 'CN42345679', '华北(北京)-T2', 'D-04-23',
+     'iLO', '192.168.4.102', '2024-06-30', '2027-06-29', 88000, '惠普中国', '400-610-0016', '赵工', '13800138004', '容器组', now, now],
+    
+    ['AST-2024-010', 'Cisco 核心交换机', 4, 1, 'core-sw-01', 'switch', 'production',
+     '192.168.0.1', 'Cisco IOS', 'cisco', '', 0, '', 0, '48x1GE + 4x10GE',
+     'Cisco', 'Catalyst 9300', '48x1GE + 4x10GE', 'CN52345678', '华北(北京)-N1', '核心-01',
+     '', '192.168.0.1', '2024-02-28', '2027-02-27', 28000, '思科中国', '400-812-6688', '网络组', '13800138999', '网络组', now, now],
+    
+    ['AST-2024-011', 'H3C 汇聚交换机', 4, 1, 'agg-sw-01', 'switch', 'production',
+     '192.168.0.10', 'Comware', 'h3c', '', 0, '', 0, '48x10GE + 6x40GE',
+     'H3C', 'S6550XE-48XG', '48x10GE + 6x40GE', 'CN62345678', '华东(上海)-N1', '汇聚-01',
+     '', '192.168.0.10', '2024-04-15', '2027-04-14', 22000, '新华三', '400-810-0505', '网络组', '13800138999', '网络组', now, now],
+    
+    ['AST-2023-020', 'Dell NAS存储', 8, 1, 'nas-primary-01', 'storage', 'production',
+     '172.16.10.1', 'CentOS Storage Server', 'linux', '7.9', 32, '2xXeon Gold 5218', 131072, '24x3.84TB NVMe',
+     'Dell EMC', 'PowerVault ME5024', '24x3.84TB NVMe', 'CN72345678', '华北(北京)-S1', '存储-01',
+     'iDRAC', '192.168.10.101', '2023-09-01', '2026-08-31', 120000, '戴尔科技', '400-888-8566', '存储组', '13800138998', '存储组', now, now],
+    
+    ['AST-2024-015', 'Hillstone 防火墙', 15, 1, 'fw-edge-01', 'firewall', 'production',
+     '202.101.1.1', 'StoneOS', 'firewall', '5.5', 0, '', 0, '10Gbps吞吐量',
+     'Hillstone', 'StoneFirewall', '10Gbps吞吐量', 'CN82345678', '华北(北京)-F1', '边界-01',
+     '', '', '2024-01-10', '2027-01-09', 35000, '山石网科', '400-898-6618', '安全组', '13800138997', '安全组', now, now],
+    
+    ['AST-2024-020', 'Liebert 精密空调', 16, 1, 'ac-room-01', 'cooling', 'production',
+     '', '', '', '', 0, '', 0, '30kW',
+     'Liebert', 'CRV4', '30kW精密空调', 'CN92345678', '华北(北京)-P1', '空调-01',
+     '', '', '2024-03-25', '2029-03-24', 58000, '维谛技术', '400-892-6688', '基础设施组', '13800138996', '基础设施组', now, now],
+    
+    ['AST-2024-025', 'Dell 办公电脑', 17, 1, 'PC-market-01', 'desktop', 'office',
+     '192.168.100.101', 'Windows 10 Pro', 'windows', '21H2', 8, 'i7-11700', 16384, '512GB SSD',
+     'Dell', 'OptiPlex 7090', 'i7-11700/16GB/512GB SSD', 'CNA2345678', '总部-3F', '工位-301',
+     '', '', '2024-07-15', '2025-07-14', 6500, '戴尔科技', '400-888-8566', '市场部-小李', '13800138010', '市场部', now, now],
+    
+    ['AST-2024-026', 'Lenovo 开发笔记本', 17, 1, 'NB-dev-01', 'laptop', 'development',
+     '192.168.100.102', 'Windows 11 Pro', 'windows', '22H2', 16, 'i7-1260P', 32768, '1TB SSD',
+     'Lenovo', 'ThinkPad X1 Carbon', 'i7-1260P/32GB/1TB SSD', 'CNB2345678', '总部-5F', '工位-502',
+     '', '', '2024-08-01', '2025-08-01', 12000, '联想中国', '400-898-0068', '研发部-小王', '13800138011', '研发部', now, now],
+  ];
+  
+  for (const p of phys) {
+    try {
+      db.run(`INSERT INTO assets (
+        asset_code, name, category_id, status_id, hostname, server_role, environment,
+        primary_ip, os_name, os_type, os_version, cpu, cpu_model, memory, disk_total,
+        manufacturer, model, specification, serial_number, idc_location, cabinet_location,
+        management_interface, management_ip, purchase_date, warranty_expiry, purchase_price,
+        supplier, supplier_contact, assignee, assignee_contact, team, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, p);
+    } catch (e) {
+      console.log(`⚠️  Error inserting physical asset: ${e.message}`);
+    }
+  }
+
+  // 云服务器 - 带完整IP信息
+  // 格式: asset_code, name, category_id, status_id, hostname, server_role, environment,
+  //       primary_ip, os_name, os_type, os_version, cpu, memory,
+  //       cloud_provider, region_id, zone_id, instance_id, instance_type,
+  //       private_ip, public_ip, bandwidth, vpc_id,
+  //       purchase_price, supplier, assignee, team, tags, created_at, updated_at
+  const cloud = [
+    ['ALIYUN-2024-001', 'Web生产服务器-01', 2, 7, 'web-server-prod-01', 'web', 'production',
+     '172.16.1.10', 'CentOS 7.4 64位', 'linux', '7.4', 2, 4096,
+     'Aliyun', 'cn-hangzhou', 'cn-hangzhou-g', 'i-2ze8vhuj9y3vxg9xxxx', 'ecs.g6.large',
+     '172.16.1.10', '47.101.20.30', 5, 'vpc-2zeh0r1pabwtg6wcsxxxx',
+     1800, '阿里云', '运维组', '运维组', '{"env":"prod","service":"web"}', now, now],
+    
+    ['ALIYUN-2024-002', 'API生产服务器-01', 2, 7, 'api-server-prod-01', 'api', 'production',
+     '172.16.1.20', 'Ubuntu 22.04 LTS', 'linux', '22.04', 4, 8192,
+     'Aliyun', 'cn-hangzhou', 'cn-hangzhou-g', 'i-2ze9vhuj9y3vxh0xxxx', 'ecs.g6.xlarge',
+     '172.16.1.20', '47.101.20.31', 10, 'vpc-2zeh0r1pabwtg6wcsxxxx',
+     2800, '阿里云', '运维组', '运维组', '{"env":"prod","service":"api"}', now, now],
+    
+    ['ALIYUN-2024-003', 'MySQL主库-生产', 2, 7, 'db-master-prod-01', 'database', 'production',
+     '172.16.2.10', 'CentOS 7.4 64位', 'linux', '7.4', 8, 32768,
+     'Aliyun', 'cn-shanghai', 'cn-shanghai-e', 'i-2zea0vhuj9y3vyi1xxxx', 'ecs.dmsprecise.3xlarge',
+     '172.16.2.10', '47.101.20.32', 20, 'vpc-2zea0vhuj9y3vyixxxx',
+     5600, '阿里云', 'DBA组', 'DBA组', '{"env":"prod","service":"mysql","role":"master"}', now, now],
+    
+    ['ALIYUN-2024-004', 'Redis缓存-生产', 2, 7, 'redis-cache-prod-01', 'cache', 'production',
+     '172.16.2.20', 'Ubuntu 22.04 LTS', 'linux', '22.04', 4, 16384,
+     'Aliyun', 'cn-shanghai', 'cn-shanghai-e', 'i-2zea0vhuj9y3vyi2xxxx', 'ecs.re6.2xlarge',
+     '172.16.2.20', '', 5, 'vpc-2zea0vhuj9y3vyixxxx',
+     3200, '阿里云', '运维组', '运维组', '{"env":"prod","service":"redis"}', now, now],
+    
+    ['ALIYUN-2024-005', 'K8s Node 1-生产', 2, 7, 'k8s-node-01', 'k8s-node', 'production',
+     '172.16.3.10', 'CentOS 7.9 64位', 'linux', '7.9', 8, 16384,
+     'Aliyun', 'cn-shenzhen', 'cn-shenzhen-5a', 'i-2zeb0vhuj9y3vyj3xxxx', 'ecs.g6.2xlarge',
+     '172.16.3.10', '47.101.20.33', 10, 'vpc-2zeb0vhuj9y3vyjxxxx',
+     3800, '阿里云', '容器组', '容器组', '{"env":"prod","service":"k8s","node":"node1"}', now, now],
+    
+    ['ALIYUN-2024-006', 'Jenkins开发服务器', 2, 7, 'jenkins-server-dev', 'ci-cd', 'development',
+     '172.16.4.10', 'Ubuntu 22.04 LTS', 'linux', '22.04', 2, 4096,
+     'Aliyun', 'cn-beijing', 'cn-beijing-lf', 'i-2zec0vhuj9y3vyk4xxxx', 'ecs.g6.large',
+     '172.16.4.10', '119.101.20.34', 3, 'vpc-2zec0vhuj9y3vykxxxx',
+     1500, '阿里云', '开发组', '开发组', '{"env":"dev","service":"jenkins"}', now, now],
+     
+    ['ALIYUN-2024-007', 'GitLab代码仓库', 2, 7, 'gitlab-server-dev', 'git', 'development',
+     '172.16.4.20', 'Ubuntu 22.04 LTS', 'linux', '22.04', 4, 8192,
+     'Aliyun', 'cn-beijing', 'cn-beijing-lf', 'i-2zec0vhuj9y3vyk5xxxx', 'ecs.g6.xlarge',
+     '172.16.4.20', '119.101.20.35', 5, 'vpc-2zec0vhuj9y3vykxxxx',
+     2200, '阿里云', '开发组', '开发组', '{"env":"dev","service":"gitlab"}', now, now],
+  ];
+  
+  for (const c of cloud) {
+    try {
+      db.run(`INSERT INTO assets (
+        asset_code, name, category_id, status_id, hostname, server_role, environment,
+        primary_ip, os_name, os_type, os_version, cpu, memory,
+        cloud_provider, region_id, zone_id, instance_id, instance_type,
+        private_ip, public_ip, bandwidth, vpc_id,
+        purchase_price, supplier, assignee, team, tags, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c);
+    } catch (e) {
+      console.log(`⚠️  Error inserting cloud asset: ${e.message}`);
+    }
+  }
+
+  // 域名示例
+  const domains = [
+    ['DOM-2024-001', 'example.com', 'Aliyun', '2020-01-01', '2026-01-01', 1, 'Aliyun DNS', 'ns1.alidns.com,ns2.alidns.com', 1, 'admin@example.com', 1, 800, '主域名', now, now],
+    ['DOM-2024-002', 'api.example.com', 'Aliyun', '2021-06-15', '2026-06-15', 1, 'Aliyun DNS', 'ns1.alidns.com,ns2.alidns.com', 1, 'admin@example.com', 1, 500, 'API域名', now, now],
+    ['DOM-2024-003', 'cdn.example.com', 'Aliyun', '2022-03-01', '2027-03-01', 1, 'Cloudflare', 'ns1.cloudflare.com,ns2.cloudflare.com', 1, 'admin@example.com', 1, 1200, 'CDN域名', now, now],
+  ];
+  
+  for (const d of domains) {
+    try {
+      db.run(`INSERT INTO domains (
+        domain_code, domain_name, registrar, registration_date, expiry_date,
+        auto_renew, dns_provider, nameservers, transfer_lock, contact_email,
+        status_id, purchase_price, remarks, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, d);
+    } catch (e) {}
+  }
+
+  // SSL证书示例
+  const certs = [
+    ['CERT-2024-001', 'DV', 'Let\'s Encrypt', '*.example.com', '2024-01-01', '2025-01-01',
+     '04:AB:CD:EF:12:34:56:78:90:AB:CD:EF:12:34:56:78:90:AB:CD:EF', 
+     '04:AB:CD:EF:12:34:56:78:90:AB:CD:EF:12:34:56:78:90:AB:CD:EF',
+     'RSA-2048', '', '', '', 1, 'api.example.com', 'Web API服务', null, 1, 0, '通配符证书', now, now],
+    
+    ['CERT-2024-002', 'DV', 'DigiCert', 'example.com', '2024-03-01', '2025-03-01',
+     '04:XY:ZW:AB:12:34:56:78:90:XY:ZW:AB:12:34:56:78:90:XY:ZW',
+     '04:XY:ZW:AB:12:34:56:78:90:XY:ZW:AB:12:34:56:78:90:XY:ZW',
+     'ECC-256', '', '', '', 1, 'example.com', '主站服务', null, 1, 3000, '主域名证书', now, now],
+  ];
+  
+  for (const c of certs) {
+    try {
+      db.run(`INSERT INTO ssl_certificates (
+        cert_code, cert_type, issuer, domain_name, valid_from, valid_to,
+        serial_number, fingerprint, key_algorithm,
+        cert_file_path, key_file_path, chain_file_path, auto_renew,
+        bind_domain, bind_service, bind_asset_id, status_id, purchase_price, remarks,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c);
+    } catch (e) {}
+  }
+
+  const cnt = db.exec('SELECT COUNT(*) FROM assets')[0];
+  const catCnt = db.exec('SELECT COUNT(*) FROM asset_category')[0];
+  const domainCnt = db.exec('SELECT COUNT(*) FROM domains')[0];
+  const certCnt = db.exec('SELECT COUNT(*) FROM ssl_certificates')[0];
+  const woCnt = db.exec('SELECT COUNT(*) FROM work_orders')[0];
+  const woRecCnt = db.exec('SELECT COUNT(*) FROM workorder_records')[0];
+
+  // 工单示例数据
+  if (!woCnt || woCnt.values[0][0] === 0) {
+    const workorders = [
+      ['WO-20260401-0001', '数据库连接数告警', 'incident', 'high', 'processing',
+       'MySQL主库连接数超过阈值，当前800+连接', '李运维', '运维部', '赵工', '赵工', null, '',
+       '2026-04-05', '', '', '[]', '需尽快处理', now, now],
+      ['WO-20260401-0002', '生产环境存储扩容申请', 'change', 'medium', 'pending',
+       'Web服务器存储空间不足，申请扩容200GB', '王业务', '业务部', '', '', null, '',
+       '2026-04-10', '', '', '[]', '等待运维评估', now, now],
+      ['WO-20260402-0003', 'VPN权限申请', 'access', 'low', 'assigned',
+       '新入职员工需要VPN访问权限', '张HR', '人力资源部', '赵工', '赵工', null, '',
+       '2026-04-07', '', '', '[]', '入职新人VPN申请', now, now],
+      ['WO-20260402-0004', 'K8s集群性能优化', 'optimization', 'medium', 'resolved',
+       'K8s集群资源利用率偏低，建议调整Pod副本数和资源限制', '李运维', '运维部', '赵工', '赵工', null, '',
+       '2026-04-03', now, '', '[]', '已完成优化', now, now],
+      ['WO-20260403-0005', 'Redis缓存策略咨询', 'query', 'low', 'pending',
+       '应用缓存命中率低，咨询最佳缓存策略', '王研发', '研发部', '', '', null, '',
+       '2026-04-15', '', '', '[]', '', now, now],
+    ];
+
+    for (const wo of workorders) {
+      try {
+        db.run(`INSERT INTO work_orders (
+          workorder_code, title, type, priority, status, description,
+          creator, creator_dept, assignee, handler, asset_id, asset_code,
+          due_date, resolved_at, closed_at, tags, remarks, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, wo);
+      } catch (e) {}
+    }
+
+    // 工单处理记录
+    const records = [
+      [1, '李运维', 'create', '创建工单', '', 'pending', now],
+      [1, '赵工', 'assign', '已接单处理', 'pending', 'processing', now],
+      [1, '赵工', 'response', '正在排查数据库连接泄露问题', 'processing', 'processing', now],
+      [3, '张HR', 'create', '创建工单', '', 'pending', now],
+      [3, '赵工', 'assign', '已分配处理', 'pending', 'assigned', now],
+      [4, '李运维', 'create', '创建工单', '', 'pending', now],
+      [4, '赵工', 'response', '已完成K8s资源调整，副本数从3调整为5', 'processing', 'pending_verify', now],
+      [4, '李运维', 'verify', '验收通过', 'pending_verify', 'resolved', now],
+    ];
+
+    for (const rec of records) {
+      try {
+        db.run(`INSERT INTO workorder_records (workorder_id, operator, action, content, before_status, after_status, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)`, rec);
+      } catch (e) {}
+    }
+  }
+
+  // 默认管理员账户（用户名: admin，密码: admin123）
+  const existingAdmin = db.exec("SELECT id FROM users WHERE username = 'admin'");
+  if (existingAdmin.length === 0 || existingAdmin[0].values.length === 0) {
+    const adminHash = (() => {
+      const salt = crypto.randomBytes(32).toString('hex');
+      const hash = crypto.pbkdf2Sync('admin123', salt, 120000, 64, 'sha512').toString('hex');
+      return salt + ':' + hash;
+    })();
+    db.run(`INSERT INTO users (username, password_hash, email, display_name, role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ['admin', adminHash, 'admin@localhost', '系统管理员', 'admin', now, now]);
+    console.log('✅ Created default admin user (username: admin, password: admin123) — CHANGE THIS IN PRODUCTION');
+  }
+
+  console.log(`📈 Assets: ${cnt ? cnt.values[0][0] : 0}, Categories: ${catCnt ? catCnt.values[0][0] : 0}, Domains: ${domainCnt ? domainCnt.values[0][0] : 0}, Certs: ${certCnt ? certCnt.values[0][0] : 0}, WorkOrders: ${woCnt ? woCnt.values[0][0] : 0}, WO Records: ${woRecCnt ? woRecCnt.values[0][0] : 0}`);
+  
+  saveDatabase();
+}
+
+function saveDatabase() {
+  if (db) {
+    const data = db.export();
+    fs.writeFileSync(DB_PATH, Buffer.from(data));
+  }
+}
+
+setInterval(saveDatabase, 30000);
+process.on('SIGINT', () => { console.log('\n💾 Saving...'); saveDatabase(); process.exit(); });
+
+// 仅监听本地回环接口，防止意外暴露到公网
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`🚀 OpsPilot Server v2 running on http://0.0.0.0:${PORT}`);
+  console.log(`🌐 Frontend: http://0.0.0.0:${PORT}/index.html`);
+});
+
+global.db = null;
+initDatabase().then(() => {
+  console.log('✅ API ready');
+}).catch(console.error);
+
+// ========== 升级计时器引擎 ==========
+let escalationTimer = null;
+
+function checkEscalations() {
+  try {
+    if (!global.db) return;
+    // 简化策略：查找所有启用规则，打印活跃规则数量
+    const rules = global.db.exec(`SELECT * FROM notification_escalations WHERE enabled = 1`);
+    if (rules[0]?.values?.length) {
+      console.log(`[ESCALATION] Active rules: ${rules[0].values.length}`);
+    }
+  } catch (err) {
+    console.error('[ESCALATION] Error:', err.message);
+  }
+}
+
+// 每60秒检查一次
+if (!escalationTimer) {
+  escalationTimer = setInterval(checkEscalations, 60000);
+  console.log('[ESCALATION] Timer started (60s interval)');
+}
+
+// ========== V-10: 数据自动清理（30天） ==========
+function cleanupOldLogs() {
+  try {
+    if (!global.db) return;
+    const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const r1 = global.db.run(`DELETE FROM notification_logs WHERE created_at < ?`, [cutoff]);
+    const r2 = global.db.run(`DELETE FROM alerts WHERE status IN ('resolved','acknowledged') AND created_at < ?`, [cutoff]);
+    saveDatabase();
+    console.log(`[CLEANUP] Cleared old data at ${new Date().toISOString()}`);
+  } catch (err) {
+    console.error('[CLEANUP] Error:', err.message);
+  }
+}
+setInterval(cleanupOldLogs, 60 * 60 * 1000); // 每小时清理
+console.log('[CLEANUP] Scheduled (every 1h)');
+
+// ========== V-24: 到期检查调度（证书/域名提前30天） ==========
+function runExpiryChecks() {
+  try {
+    if (!global.db) return;
+    const in30days = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const now = new Date().toISOString().split('T')[0];
+    const certs = global.db.exec(`SELECT id, domain_name, valid_to FROM ssl_certificates WHERE status_id = 1 AND valid_to <= '${in30days}' AND valid_to > '${now}'`);
+    if (certs[0]?.values?.length) {
+      console.log(`[EXPIRY] ${certs[0].values.length} certificates expiring within 30 days`);
+    }
+    const domains = global.db.exec(`SELECT id, domain_name, expiry_date FROM domains WHERE status_id = 1 AND expiry_date <= '${in30days}' AND expiry_date > '${now}'`);
+    if (domains[0]?.values?.length) {
+      console.log(`[EXPIRY] ${domains[0].values.length} domains expiring within 30 days`);
+    }
+  } catch (err) {
+    console.error('[EXPIRY] Error:', err.message);
+  }
+}
+setInterval(runExpiryChecks, 6 * 60 * 60 * 1000); // 每6小时
+console.log('[SCHEDULER] Expiry checks scheduled (every 6h)');

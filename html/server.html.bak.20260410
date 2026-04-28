@@ -1,0 +1,21 @@
+<div class="page-header">
+            <h1 class="page-title">服务器监控</h1>
+            <p class="page-subtitle">实时监控所有主机资源使用情况</p>
+          </div>
+          <div class="filter-bar">
+            <select><option>全部状态</option><option>在线</option><option>离线</option><option>告警</option></select>
+            <select><option>全部机房</option><option>华北(北京)</option><option>华南(广州)</option><option>华东(上海)</option></select>
+            <select><option>全部系统</option><option>CentOS 7.9</option><option>Ubuntu 22.04</option><option>Debian 11</option></select>
+          </div>
+          <div class="data-table">
+            <div class="table-header">
+              <span>主机名</span>
+              <span>IP地址</span>
+              <span>状态</span>
+              <span>CPU</span>
+              <span>内存</span>
+              <span>磁盘</span>
+              <span>操作</span>
+            </div>
+            <div id="serverTable"></div>
+          </div>

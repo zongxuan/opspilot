@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>变更日历</title>
+  <link rel="stylesheet" href="css/modern.css">
+  <style>
+    .page-header { margin-bottom: 24px; }
+    .cal-nav { display: flex; align-items: center; gap: 16px; margin: 16px 0; }
+    .cal-nav button { padding: 6px 14px; cursor: pointer; }
+    .cal-nav .current-month { font-size: 18px; font-weight: 600; min-width: 160px; text-align: center; }
+    .cal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+    .cal-day { border: 1px solid #e0e0e0; padding: 8px; border-radius: 6px; background: #fafafa; min-height: 80px; }
+    .cal-day-date { font-size: 12px; color: #666; margin-bottom: 6px; border-bottom: 1px solid #eee; padding-bottom: 4px; }
+    .cal-day.today { border-color: #1976d2; background: #e3f2fd; }
+    .cal-item { padding: 4px 8px; margin: 3px 0; border-radius: 3px; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cal-item:hover { opacity: 0.8; }
+    .cal-item.critical { background: #fee; border-left: 3px solid #c00; }
+    .cal-item.high { background: #ffe; border-left: 3px solid #f60; }
+    .cal-item.medium { background: #eef; border-left: 3px solid #06f; }
+    .cal-item.low { background: #efe; border-left: 3px solid #060; }
+    .empty-day { color: #bbb; font-size: 11px; padding: 4px; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 16px; }
+    .btn { padding: 6px 14px; border: 1px solid #ddd; background: #fff; border-radius: 4px; cursor: pointer; font-size: 13px; }
+    .btn-primary { background: #1976d2; color: #fff; border-color: #1976d2; }
+    .btn-success { background: #388e3c; color: #fff; border-color: #388e3c; }
+    .change-type-tag { font-size: 10px; padding: 1px 5px; border-radius: 3px; margin-left: 4px; }
+    .change-type-tag.production { background: #fce8e6; color: #c00; }
+    .change-type-tag.hotfix { background: #fff3e0; color: #e65100; }
+    .change-type-tag.maintenance { background: #e8f5e9; color: #2e7d32; }
+    .legend { display: flex; gap: 16px; margin-bottom: 12px; font-size: 12px; }
+    .legend-item { display: flex; align-items: center; gap: 4px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+    /* Modal */
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+    .modal-content { background: #fff; border-radius: 8px; width: 90%; max-width: 600px; max-height: 90vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid #eee; }
+    .modal-header h3 { margin: 0; font-size: 16px; }
+    .modal-body { padding: 20px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid #eee; }
+    .btn-close { background: none; border: none; font-size: 24px; cursor: pointer; line-height: 1; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 12px; color: #666; margin-bottom: 4px; }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 6px 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; font-size: 13px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  </style>
+</head>
+<body>
+  <div class="page-container">
+    <div class="page-header">
+      <h2>变更日历</h2>
+      <p>查看和规划生产环境变更计划</p>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn btn-primary" onclick="loadCalendar()">刷新</button>
+      <button class="btn btn-success" onclick="showCreateDialog()">+ 新建变更</button>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#c00"></div>Critical</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f60"></div>High</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#06f"></div>Medium</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#060"></div>Low</div>
+    </div>
+
+    <div class="cal-nav">
+      <button class="btn" onclick="prevMonth()">◀</button>
+      <span class="current-month" id="cal-month"></span>
+      <button class="btn" onclick="nextMonth()">▶</button>
+    </div>
+
+    <div id="cal-grid" class="cal-grid"></div>
+  </div>
+
+  <!-- Create Dialog -->
+  <div id="create-dialog" class="modal" style="display:none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>新建变更</h3>
+        <button class="btn-close" onclick="closeCreateDialog()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>变更标题 *</label>
+          <input type="text" id="ch-title" placeholder="如: 数据库主库升级">
+        </div>
+        <div class="form-group">
+          <label>描述</label>
+          <textarea id="ch-desc" rows="3" placeholder="变更详细描述"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>变更类型</label>
+            <select id="ch-type">
+              <option value="production">生产变更</option>
+              <option value="hotfix">热修复</option>
+              <option value="maintenance">维护</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>环境</label>
+            <select id="ch-env">
+              <option value="production">生产</option>
+              <option value="staging">预发</option>
+              <option value="dev">开发</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>计划日期 *</label>
+            <input type="date" id="ch-date">
+          </div>
+          <div class="form-group">
+            <label>持续时间(分钟)</label>
+            <input type="number" id="ch-duration" placeholder="60" value="60">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>风险级别</label>
+            <select id="ch-risk">
+              <option value="low">低</option>
+              <option value="medium">中</option>
+              <option value="high">高</option>
+              <option value="critical">严重</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>状态</label>
+            <select id="ch-status">
+              <option value="planned">计划中</option>
+              <option value="in_progress">进行中</option>
+              <option value="completed">已完成</option>
+              <option value="cancelled">已取消</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>回滚方案</label>
+          <textarea id="ch-rollback" rows="2" placeholder="回滚操作步骤..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeCreateDialog()">取消</button>
+        <button class="btn btn-primary" onclick="submitChange()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/extracted/change-cal-render.js"></script>
+</body>
+</html>

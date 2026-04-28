@@ -1,0 +1,84 @@
+<!-- 工单管理页面 -->
+<div class="page-header">
+  <h1 class="page-title">工单管理</h1>
+  <div class="page-actions">
+    <button class="btn btn-primary" onclick="openWorkorderModal()">
+      <span>＋</span> 新建工单
+    </button>
+  </div>
+</div>
+
+<!-- 搜索和筛选 -->
+<div class="toolbar" style="margin-bottom:16px">
+  <div class="search-box">
+    <input type="text" id="wo-search" placeholder="搜索工单编号、标题..." oninput="handleWOSearchInput(this.value)" style="height:36px">
+  </div>
+  <div class="filter-group" style="display:flex;gap:8px">
+    <select id="wo-filter-priority" onchange="loadWorkorders(1)" style="height:36px">
+      <option value="">全部优先级</option>
+      <option value="low">低</option>
+      <option value="medium">中</option>
+      <option value="high">高</option>
+      <option value="urgent">紧急</option>
+    </select>
+    <select id="wo-filter-status" onchange="loadWorkorders(1)" style="height:36px">
+      <option value="">全部状态</option>
+      <option value="pending">待处理</option>
+      <option value="processing">处理中</option>
+      <option value="assigned">已派发</option>
+      <option value="pending_verify">待验收</option>
+      <option value="resolved">已完成</option>
+      <option value="closed">已关闭</option>
+    </select>
+    <select id="wo-filter-type" onchange="loadWorkorders(1)" style="height:36px">
+      <option value="">全部类型</option>
+      <option value="incident">故障报修</option>
+      <option value="change">变更申请</option>
+      <option value="access">权限申请</option>
+      <option value="query">问题咨询</option>
+      <option value="optimization">优化建议</option>
+    </select>
+  </div>
+</div>
+
+<!-- 统计卡片 -->
+<div class="stats-row" style="margin-bottom:20px">
+  <div class="stat-card">
+    <div class="stat-label">总计</div>
+    <div class="stat-value" id="wo-stat-total" style="color:var(--text-primary)">-</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">待处理</div>
+    <div class="stat-value" id="wo-stat-pending" style="color:var(--warning)">-</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">处理中</div>
+    <div class="stat-value" id="wo-stat-processing" style="color:var(--info)">-</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">已完成</div>
+    <div class="stat-value" id="wo-stat-resolved" style="color:var(--success)">-</div>
+  </div>
+</div>
+
+<!-- 工单列表 -->
+<div id="workorderTable" style="background:var(--bg-secondary);border-radius:var(--radius);border:1px solid var(--border-color);overflow:hidden">
+  <div class="table-header" style="display:grid;grid-template-columns:140px 80px 1fr 100px 100px 100px 100px 80px;padding:10px 16px;font-size:12px;font-weight:600;color:var(--text-secondary);border-bottom:1px solid var(--border-color)">
+    <span>工单编号</span>
+    <span>类型</span>
+    <span>标题</span>
+    <span>优先级</span>
+    <span>状态</span>
+    <span>创建人</span>
+    <span>创建时间</span>
+    <span>操作</span>
+  </div>
+  <div id="wo-list"></div>
+</div>
+
+<!-- 分页 -->
+<div id="wo-pagination" class="pagination" style="margin-top:16px;display:flex;justify-content:center;gap:8px;align-items:center">
+  <button id="wo-prev-btn" class="btn btn-secondary" onclick="changeWoPage(-1)">上一页</button>
+  <span id="wo-page-info" style="font-size:13px;color:var(--text-secondary)">第 1 / 1 页</span>
+  <button id="wo-next-btn" class="btn btn-secondary" onclick="changeWoPage(1)">下一页</button>
+</div>

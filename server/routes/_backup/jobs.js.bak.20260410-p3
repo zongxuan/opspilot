@@ -1,0 +1,62 @@
+const express = require('express');
+const router = express.Router();
+const crypto = require('crypto');
+
+// job_executions 表确保存在（懒执行）
+function ensureTable() {
+  try {
+    global.db.exec(`CREATE TABLE IF NOT EXISTS job_executions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      status TEXT DEFAULT 'pending',
+      started_at TEXT,
+      finished_at TEXT,
+      result TEXT,
+      error TEXT,
+      created_by TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    )`);
+  } catch (e) {}
+}
+
+// ============ 作业列表 ============
+router.get('/', (req, res) => {
+  try {
+    ensureTable();
+    const rows = global.db.exec(`SELECT * FROM job_executions ORDER BY created_at DESC LIMIT 100`);
+    const cols = rows[0]?.columns || [];
+    const data = (rows[0]?.values || []).map(r => {
+      const o = {}; cols.forEach((c, i) => o[c] = r[i]); return o;
+    });
+    res.json({ success: true, data });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ============ 触发作业 ============
+router.post('/run/:jobName', (req, res) => {
+  try {
+    ensureTable();
+    const { jobName } = req.params;
+    const username = req.user?.username || 'system';
+    const now = new Date().toISOString();
+
+    global.db.run(`INSERT INTO job_executions (name, status, started_at, created_by) VALUES (?, 'running', ?, ?)`,
+      [jobName, now, username]);
+    saveDatabase();
+    const idResult = global.db.exec('SELECT last_insert_rowid()');
+    const jobId = idResult[0]?.values[0]?.[0];
+
+    // V-30: 框架就绪，实际SSH执行需预研
+    setTimeout(() => {
+      try {
+        global.db.run(`UPDATE job_executions SET status = 'success', finished_at = ?, result = ? WHERE id = ?`,
+          [new Date().toISOString(), JSON.stringify({ message: 'Job framework ready. SSH execution pending research.' }), jobId]);
+        saveDatabase();
+      } catch (e) {}
+    }, 100);
+
+    res.json({ success: true, job_id: jobId, message: 'Job queued. SSH execution pending.' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+module.exports = router;

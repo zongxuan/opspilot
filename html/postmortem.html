@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>故障复盘 - Post-mortem</title>
+  <link rel="stylesheet" href="css/modern.css">
+  <style>
+    .page-header { margin-bottom: 24px; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 16px; }
+    .status-tag { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 500; }
+    .status-tag.draft { background: #eee; color: #666; }
+    .status-tag.in_review { background: #ffe; color: #c60; }
+    .status-tag.approved { background: #eef; color: #06c; }
+    .status-tag.closed { background: #efe; color: #060; }
+    .empty-state { text-align: center; padding: 48px; color: #888; }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .detail-item { }
+    .detail-item label { display: block; font-size: 11px; color: #888; margin-bottom: 2px; }
+    .detail-item span { font-size: 13px; }
+    .detail-section { margin-top: 12px; }
+    .detail-section label { display: block; font-size: 11px; color: #888; margin-bottom: 4px; }
+    pre { white-space: pre-wrap; background: #f5f5f5; padding: 12px; border-radius: 4px; font-size: 13px; }
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+    .modal-content { background: #fff; border-radius: 8px; width: 90%; max-width: 700px; max-height: 90vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid #eee; }
+    .modal-header h3 { margin: 0; font-size: 16px; }
+    .modal-body { padding: 20px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid #eee; }
+    .btn-close { background: none; border: none; font-size: 24px; cursor: pointer; line-height: 1; }
+    .btn { padding: 6px 14px; border: 1px solid #ddd; background: #fff; border-radius: 4px; cursor: pointer; font-size: 13px; }
+    .btn-primary { background: #1976d2; color: #fff; border-color: #1976d2; }
+    .btn-link { background: none; border: none; color: #1976d2; cursor: pointer; padding: 0; font-size: 13px; }
+    .btn-link:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="page-container">
+    <div class="page-header">
+      <h2>故障复盘 (Post-mortem)</h2>
+      <p>记录故障分析、根因和修复措施</p>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn btn-primary" onclick="loadPostmortems()">刷新</button>
+      <button class="btn btn-success" onclick="showCreateDialog()">+ 新建</button>
+    </div>
+
+    <div class="card">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>标题</th>
+            <th>状态</th>
+            <th>创建人</th>
+            <th>创建时间</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="pm-table-body">
+          <tr><td colspan="6" class="empty-state">加载中...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- View Dialog -->
+  <div id="view-dialog" class="modal" style="display:none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="pm-view-title">Post-mortem 详情</h3>
+        <button class="btn-close" onclick="closeViewDialog()">&times;</button>
+      </div>
+      <div class="modal-body" id="pm-view-content"></div>
+      <div class="modal-footer">
+        <select id="pm-status-select" style="margin-right:auto;padding:6px;border-radius:4px;border:1px solid #ddd;">
+          <option value="draft">草稿</option>
+          <option value="in_review">审核中</option>
+          <option value="approved">已批准</option>
+          <option value="closed">已关闭</option>
+        </select>
+        <button class="btn" onclick="closeViewDialog()">关闭</button>
+        <button class="btn btn-primary" onclick="updatePmStatus()">更新状态</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/extracted/postmortem-render.js"></script>
+</body>
+</html>

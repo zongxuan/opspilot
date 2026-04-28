@@ -1,0 +1,101 @@
+<div class="page-header" style="display:flex;align-items:center;justify-content:space-between">
+            <div>
+              <h1 class="page-title">资产清单</h1>
+              <p class="page-subtitle">IT资产全生命周期管理</p>
+            </div>
+            <div style="display:flex;gap:12px">
+              <button class="btn btn-secondary" onclick="showImportDialog()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                批量导入
+              </button>
+              <button class="btn btn-secondary" onclick="exportAssets()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                导出CSV
+              </button>
+              <button class="btn btn-primary" onclick="openCreateModal()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
+                新增资产
+              </button>
+            </div>
+          </div>
+          
+          <!-- Stats Row -->
+          <div class="asset-stats-row" id="assetStatsRow" style="display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-bottom:24px">
+            <div class="asset-stat-card" style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius);padding:16px 20px">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px">资产总数</div>
+              <div style="font-size:28px;font-weight:700;font-family:var(--font-mono)" id="statTotal">-</div>
+            </div>
+            <div class="asset-stat-card" style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius);padding:16px 20px">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px">总价值</div>
+              <div style="font-size:28px;font-weight:700;font-family:var(--font-mono)" id="statValue">-</div>
+            </div>
+            <div class="asset-stat-card" style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius);padding:16px 20px">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px">在线数量</div>
+              <div style="font-size:28px;font-weight:700;font-family:var(--font-mono);color:var(--success)" id="statOnline">-</div>
+            </div>
+            <div class="asset-stat-card" style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius);padding:16px 20px">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px">出口带宽</div>
+              <div style="font-size:28px;font-weight:700;font-family:var(--font-mono);color:var(--cyan)" id="statCloudBandwidth">-</div>
+            </div>
+            <div class="asset-stat-card" style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius);padding:16px 20px;min-width:280px">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px">维保到期 <span style="font-size:11px;color:var(--warning)" id="statExpiringCount">(-)</span></div>
+              <div id="expiringWarrantyList" style="max-height:120px;overflow-y:auto;font-size:12px">
+                <div style="color:var(--text-muted);padding:8px 0">加载中...</div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Category Group Tabs -->
+          <div class="category-group-tabs" style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+            <button class="category-group-tab active" data-group="all" onclick="selectCategoryGroup('all')" style="height:36px;padding:0 16px;background:var(--primary);color:white;border:none;border-radius:18px;cursor:pointer;font-size:13px;font-weight:500">全部</button>
+            <button class="category-group-tab" data-group="compute" onclick="selectCategoryGroup('compute')" style="height:36px;padding:0 16px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:18px;cursor:pointer;font-size:13px;font-weight:500">🖥️ 计算资源</button>
+            <button class="category-group-tab" data-group="network" onclick="selectCategoryGroup('network')" style="height:36px;padding:0 16px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:18px;cursor:pointer;font-size:13px;font-weight:500">🌐 网络CDN</button>
+            <button class="category-group-tab" data-group="software" onclick="selectCategoryGroup('software')" style="height:36px;padding:0 16px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:18px;cursor:pointer;font-size:13px;font-weight:500">⚙️ 软件服务</button>
+            <button class="category-group-tab" data-group="facility" onclick="selectCategoryGroup('facility')" style="height:36px;padding:0 16px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:18px;cursor:pointer;font-size:13px;font-weight:500">🏢 硬件设施</button>
+          </div>
+          
+          <!-- Category Pills (shown when group selected) -->
+          <div id="categoryPillsContainer" style="display:none;margin-bottom:16px;padding:12px 16px;background:var(--bg-secondary);border-radius:var(--radius);flex-wrap:wrap;gap:8px;align-items:center">
+            <span style="font-size:12px;color:var(--text-secondary);margin-right:8px">选择分类:</span>
+            <div id="categoryPills" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+          </div>
+          
+          <!-- Filter Bar -->
+          <div class="filter-bar" style="margin-bottom:20px">
+            <input type="text" id="assetSearchInput" placeholder="搜索资产名称/编号/序列号..." style="height:36px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px;flex:1;max-width:300px" onkeyup="handleAssetSearch(event)">
+            <select id="filterCategory" onchange="selectCategoryGroup('all')" style="height:36px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px;display:none">
+              <option value="">全部分类</option>
+            </select>
+            <select id="filterStatus" onchange="loadAssets()" style="height:36px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px">
+              <option value="">全部状态</option>
+            </select>
+            <button class="btn btn-secondary" onclick="loadAssets()">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              搜索
+            </button>
+          </div>
+          
+          <!-- Data Table -->
+          <div class="data-table">
+            <div class="table-header" id="assetTableHeader" >
+              <span>资产编号</span>
+              <span>资产名称</span>
+              <span>分类</span>
+              <span>购买日期</span>
+              <span>保修到期</span>
+              <span>购买价格</span>
+              <span>供应商</span>
+              <span>状态</span>
+              <span>操作</span>
+            </div>
+            <div id="assetTable" style="min-height:300px">
+              <div style="padding:40px;text-align:center;color:var(--text-muted)">加载中...</div>
+            </div>
+          </div>
+          
+          <!-- Pagination -->
+          <div id="assetPagination" style="display:flex;justify-content:center;align-items:center;gap:8px;margin-top:20px">
+            <button class="btn btn-secondary" id="prevPageBtn" onclick="changePage(-1)" disabled>上一页</button>
+            <span id="pageInfo" style="font-size:13px;color:var(--text-secondary)">-</span>
+            <button class="btn btn-secondary" id="nextPageBtn" onclick="changePage(1)" disabled>下一页</button>
+          </div>

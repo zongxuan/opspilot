@@ -1,0 +1,515 @@
+<div class="page-header">
+  <div class="header-left">
+    <h1 class="page-title">作业执行</h1>
+    <p class="page-subtitle">批量任务编排与自动化执行</p>
+  </div>
+  <div class="header-actions">
+    <button class="btn-primary" onclick="openJobModal()">+ 新建作业</button>
+    <button class="btn-secondary" onclick="loadScripts()">脚本库</button>
+  </div>
+</div>
+
+<!-- 作业统计卡片 -->
+<div class="alert-stats-row">
+  <div class="alert-stat-card" onclick="filterJobs('pending')" style="cursor:pointer">
+    <div class="alert-stat-icon pending">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    </div>
+    <div class="alert-stat-info">
+      <div class="value text-warning" id="statPending">-</div>
+      <div class="label">待执行</div>
+    </div>
+  </div>
+  <div class="alert-stat-card" onclick="filterJobs('running')" style="cursor:pointer">
+    <div class="alert-stat-icon running">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    </div>
+    <div class="alert-stat-info">
+      <div class="value text-primary" id="statRunning">-</div>
+      <div class="label">执行中</div>
+    </div>
+  </div>
+  <div class="alert-stat-card" onclick="filterJobs('success')" style="cursor:pointer">
+    <div class="alert-stat-icon success">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+    </div>
+    <div class="alert-stat-info">
+      <div class="value text-success" id="statSuccess">-</div>
+      <div class="label">成功</div>
+    </div>
+  </div>
+  <div class="alert-stat-card" onclick="filterJobs('failed')" style="cursor:pointer">
+    <div class="alert-stat-icon failed">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+    </div>
+    <div class="alert-stat-info">
+      <div class="value text-danger" id="statFailed">-</div>
+      <div class="label">失败</div>
+    </div>
+  </div>
+</div>
+
+<!-- 过滤栏 -->
+<div class="filter-bar" style="margin-bottom:16px">
+  <input type="text" id="jobSearchInput" placeholder="搜索作业名称..." style="height:36px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px;flex:1;max-width:300px" onkeyup="if(event.key==='Enter') renderJobList()">
+  <select id="jobTypeFilter" onchange="renderJobList()" style="height:36px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px">
+    <option value="">全部类型</option>
+    <option value="shell">Shell</option>
+    <option value="batch_ssh">批量SSH</option>
+    <option value="ansible">Ansible</option>
+  </select>
+  <select id="jobStatusFilter" onchange="renderJobList()" style="height:36px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px">
+    <option value="">全部状态</option>
+    <option value="pending">待执行</option>
+    <option value="running">执行中</option>
+    <option value="success">成功</option>
+    <option value="failed">失败</option>
+  </select>
+  <button class="btn btn-secondary" onclick="renderJobList()">
+    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    搜索
+  </button>
+</div>
+
+<!-- 作业列表 -->
+<div id="jobList" class="job-list"></div>
+
+<!-- 新建作业弹窗 -->
+<div id="jobModal" class="modal" style="display:none">
+  <div class="modal-content" style="width:800px;max-width:90vw">
+    <div class="modal-header">
+      <h3>新建作业</h3>
+      <button class="close" onclick="closeJobModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>作业名称</label>
+        <input type="text" id="jobName" placeholder="例如：清理临时文件">
+      </div>
+      <div class="form-group">
+        <label>描述</label>
+        <input type="text" id="jobDescription" placeholder="可选">
+      </div>
+      <div class="form-group">
+        <label>作业类型</label>
+        <select id="jobType">
+          <option value="shell">Shell 命令</option>
+          <option value="batch_ssh">批量 SSH 执行</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>选择主机</label>
+        <div id="hostSelector" style="border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:12px;max-height:200px;overflow-y:auto">
+          <div style="margin-bottom:8px">
+            <input type="text" id="hostSearch" placeholder="搜索主机名/IP..." style="width:100%;padding:8px;border:1px solid var(--border-color);border-radius:var(--radius-sm)" onkeyup="loadHosts()">
+          </div>
+          <div id="hostList"></div>
+        </div>
+        <div id="selectedHosts" style="margin-top:8px;color:var(--text-secondary);font-size:12px">已选择: 0 台</div>
+      </div>
+      <div class="form-group">
+        <label>脚本/命令</label>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <select id="scriptTemplate" onchange="loadScriptContent()" style="flex:1">
+            <option value="">选择预设脚本...</option>
+          </select>
+          <button class="btn btn-secondary" onclick="openScriptModal()">管理脚本</button>
+        </div>
+        <textarea id="jobCommand" rows="8" placeholder="输入 Shell 命令或脚本..." style="width:100%;padding:12px;border:1px solid var(--border-color);border-radius:var(--radius-sm);font-family:monospace"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeJobModal()">取消</button>
+      <button class="btn btn-primary" onclick="createJob()">创建并执行</button>
+    </div>
+  </div>
+</div>
+
+<!-- 脚本库弹窗 -->
+<div id="scriptModal" class="modal" style="display:none">
+  <div class="modal-content" style="width:700px;max-width:90vw">
+    <div class="modal-header">
+      <h3>脚本库管理</h3>
+      <button class="close" onclick="closeScriptModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div style="margin-bottom:16px">
+        <button class="btn btn-primary" onclick="openScriptForm()">+ 新增脚本</button>
+      </div>
+      <div id="scriptList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 新增脚本表单弹窗 -->
+<div id="scriptFormModal" class="modal" style="display:none">
+  <div class="modal-content" style="width:700px;max-width:90vw">
+    <div class="modal-header">
+      <h3>新增脚本</h3>
+      <button class="close" onclick="closeScriptFormModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>脚本名称</label>
+        <input type="text" id="scriptName" placeholder="例如：清理临时文件">
+      </div>
+      <div class="form-group">
+        <label>描述</label>
+        <input type="text" id="scriptDescription" placeholder="可选">
+      </div>
+      <div class="form-group">
+        <label>脚本类型</label>
+        <select id="scriptType">
+          <option value="shell">Shell</option>
+          <option value="python">Python</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>脚本内容</label>
+        <textarea id="scriptContent" rows="12" placeholder="输入脚本内容..." style="width:100%;padding:12px;border:1px solid var(--border-color);border-radius:var(--radius-sm);font-family:monospace"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeScriptFormModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveScript()">保存脚本</button>
+    </div>
+  </div>
+</div>
+
+<!-- 作业详情弹窗 -->
+<div id="jobDetailModal" class="modal" style="display:none">
+  <div class="modal-content" style="width:800px;max-width:90vw">
+    <div class="modal-header">
+      <h3>作业详情</h3>
+      <button class="close" onclick="closeJobDetailModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="jobDetailContent"></div>
+      <div style="margin-top:16px">
+        <h4>执行输出</h4>
+        <pre id="jobOutput" style="background:var(--bg-secondary);padding:12px;border-radius:var(--radius-sm);overflow:auto;max-height:300px;font-family:monospace;font-size:12px"></pre>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeJobDetailModal()">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = '/api';
+
+// ============ 初始化 ============
+document.addEventListener('DOMContentLoaded', () => {
+  loadJobStats();
+  renderJobList();
+  loadHosts();
+  loadScriptTemplates();
+});
+
+// ============ 加载作业统计 ============
+async function loadJobStats() {
+  try {
+    const res = await fetch(`${API_BASE}/jobs`);
+    const data = await res.json();
+    if (data.success) {
+      const stats = { pending: 0, running: 0, success: 0, failed: 0 };
+      data.data.forEach(j => { if (stats[j.status] !== undefined) stats[j.status]++; });
+      document.getElementById('statPending').textContent = stats.pending;
+      document.getElementById('statRunning').textContent = stats.running;
+      document.getElementById('statSuccess').textContent = stats.success;
+      document.getElementById('statFailed').textContent = stats.failed;
+    }
+  } catch (e) { console.error('loadJobStats failed:', e); }
+}
+
+// ============ 渲染作业列表 ============
+function renderJobList() {
+  const search = document.getElementById('jobSearchInput')?.value || '';
+  const type = document.getElementById('jobTypeFilter')?.value || '';
+  const status = document.getElementById('jobStatusFilter')?.value || '';
+  
+  const params = new URLSearchParams();
+  if (search) params.append('search', search);
+  if (type) params.append('type', type);
+  if (status) params.append('status', status);
+  
+  fetch(`${API_BASE}/jobs?${params}`)
+    .then(r => r.json())
+    .then(data => {
+      if (!data.success) return;
+      const container = document.getElementById('jobList');
+      container.innerHTML = data.data.map(j => `
+        <div class="job-item" style="border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:12px;margin-bottom:8px;background:var(--bg-secondary)">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-weight:600">${j.name}</div>
+              <div style="font-size:12px;color:var(--text-secondary);margin-top:4px">
+                ${j.execution_code} · ${j.job_type} · ${j.created_at}
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <span class="status-badge ${j.status}">${j.status}</span>
+              <button class="btn btn-sm btn-secondary" onclick="viewJob(${j.id})">详情</button>
+              ${j.status === 'pending' ? `<button class="btn btn-sm btn-primary" onclick="runJob(${j.id})">执行</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    });
+}
+
+// ============ 过滤作业 ============
+function filterJobs(status) {
+  document.getElementById('jobStatusFilter').value = status;
+  renderJobList();
+}
+
+// ============ 打开新建作业弹窗 ============
+function openJobModal() {
+  document.getElementById('jobModal').style.display = 'block';
+  loadHosts();
+  loadScriptTemplates();
+}
+
+function closeJobModal() {
+  document.getElementById('jobModal').style.display = 'none';
+}
+
+// ============ 加载主机列表 ============
+async function loadHosts() {
+  const search = document.getElementById('hostSearch')?.value || '';
+  const params = new URLSearchParams();
+  if (search) params.append('search', search);
+  
+  try {
+    const res = await fetch(`${API_BASE}/jobs/assets/hosts?${params}`);
+    const data = await res.json();
+    if (data.success) {
+      const container = document.getElementById('hostList');
+      container.innerHTML = data.data.map(h => `
+        <div style="display:flex;align-items:center;padding:6px;border-bottom:1px solid var(--border-color)">
+          <input type="checkbox" value="${h.primary_ip}" onchange="updateSelectedHosts()" style="margin-right:8px">
+          <span style="flex:1">${h.name} (${h.primary_ip})</span>
+          <span style="font-size:12px;color:var(--text-secondary)">${h.category || '未知'}</span>
+        </div>
+      `).join('');
+    }
+  } catch (e) { console.error('loadHosts failed:', e); }
+}
+
+// ============ 更新已选择主机显示 ============
+function updateSelectedHosts() {
+  const checkboxes = document.querySelectorAll('#hostList input[type="checkbox"]:checked');
+  document.getElementById('selectedHosts').textContent = `已选择: ${checkboxes.length} 台`;
+}
+
+// ============ 加载脚本模板 ============
+async function loadScriptTemplates() {
+  try {
+    const res = await fetch(`${API_BASE}/jobs/scripts`);
+    const data = await res.json();
+    if (data.success) {
+      const select = document.getElementById('scriptTemplate');
+      select.innerHTML = '<option value="">选择预设脚本...</option>' + 
+        data.data.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+    }
+  } catch (e) { console.error('loadScriptTemplates failed:', e); }
+}
+
+// ============ 加载脚本内容 ============
+async function loadScriptContent() {
+  const scriptId = document.getElementById('scriptTemplate').value;
+  if (!scriptId) return;
+  
+  try {
+    const res = await fetch(`${API_BASE}/jobs/scripts`);
+    const data = await res.json();
+    if (data.success) {
+      const script = data.data.find(s => s.id == scriptId);
+      if (script) {
+        document.getElementById('jobCommand').value = script.content;
+      }
+    }
+  } catch (e) { console.error('loadScriptContent failed:', e); }
+}
+
+// ============ 创建作业 ============
+async function createJob() {
+  const name = document.getElementById('jobName').value;
+  const description = document.getElementById('jobDescription').value;
+  const jobType = document.getElementById('jobType').value;
+  const command = document.getElementById('jobCommand').value;
+  
+  if (!name || !command) {
+    alert('请填写作业名称和命令');
+    return;
+  }
+  
+  // 获取选中的主机
+  const hosts = Array.from(document.querySelectorAll('#hostList input[type="checkbox"]:checked'))
+    .map(cb => ({ host: cb.value }));
+  
+  try {
+    const res = await fetch(`${API_BASE}/jobs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, description, job_type: jobType, targets: hosts, command })
+    });
+    const data = await res.json();
+    if (data.success) {
+      alert('作业创建成功！');
+      closeJobModal();
+      renderJobList();
+      loadJobStats();
+    } else {
+      alert('创建失败: ' + data.error);
+    }
+  } catch (e) { console.error('createJob failed:', e); alert('创建失败'); }
+}
+
+// ============ 执行作业 ============
+async function runJob(id) {
+  try {
+    const res = await fetch(`${API_BASE}/jobs/run/${id}`, { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      alert('作业已开始执行！');
+      renderJobList();
+      loadJobStats();
+    } else {
+      alert('执行失败: ' + data.error);
+    }
+  } catch (e) { console.error('runJob failed:', e); alert('执行失败'); }
+}
+
+// ============ 查看作业详情 ============
+async function viewJob(id) {
+  try {
+    const res = await fetch(`${API_BASE}/jobs/${id}`);
+    const data = await res.json();
+    if (data.success) {
+      const j = data.data;
+      document.getElementById('jobDetailContent').innerHTML = `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div><strong>作业名称:</strong> ${j.name}</div>
+          <div><strong>作业编号:</strong> ${j.execution_code}</div>
+          <div><strong>类型:</strong> ${j.job_type}</div>
+          <div><strong>状态:</strong> <span class="status-badge ${j.status}">${j.status}</span></div>
+          <div><strong>创建时间:</strong> ${j.created_at}</div>
+          <div><strong>开始时间:</strong> ${j.started_at || '-'}</div>
+          <div><strong>完成时间:</strong> ${j.finished_at || '-'}</div>
+          <div><strong>创建人:</strong> ${j.created_by}</div>
+          <div style="grid-column:1/-1"><strong>命令:</strong><br><code>${j.command || '-'}</code></div>
+          <div style="grid-column:1/-1"><strong>目标主机:</strong><br>${j.targets ? JSON.parse(j.targets).join(', ') : '-'}</div>
+        </div>
+      `;
+      const output = j.result ? JSON.parse(j.result) : {};
+      document.getElementById('jobOutput').textContent = 
+        (output.stdout || '') + (output.error || output.stderr || '');
+      document.getElementById('jobDetailModal').style.display = 'block';
+    }
+  } catch (e) { console.error('viewJob failed:', e); }
+}
+
+function closeJobDetailModal() {
+  document.getElementById('jobDetailModal').style.display = 'none';
+}
+
+// ============ 脚本库管理 ============
+function openScriptModal() {
+  document.getElementById('scriptModal').style.display = 'block';
+  loadScripts();
+}
+
+function closeScriptModal() {
+  document.getElementById('scriptModal').style.display = 'none';
+}
+
+async function loadScripts() {
+  try {
+    const res = await fetch(`${API_BASE}/jobs/scripts`);
+    const data = await res.json();
+    if (data.success) {
+      const container = document.getElementById('scriptList');
+      container.innerHTML = data.data.map(s => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;border-bottom:1px solid var(--border-color)">
+          <div>
+            <div style="font-weight:600">${s.name}</div>
+            <div style="font-size:12px;color:var(--text-secondary)">${s.description || ''}</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-sm btn-secondary" onclick="useScript(${s.id})">使用</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteScript(${s.id})">删除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+  } catch (e) { console.error('loadScripts failed:', e); }
+}
+
+function openScriptForm() {
+  document.getElementById('scriptFormModal').style.display = 'block';
+}
+
+function closeScriptFormModal() {
+  document.getElementById('scriptFormModal').style.display = 'none';
+}
+
+async function saveScript() {
+  const name = document.getElementById('scriptName').value;
+  const description = document.getElementById('scriptDescription').value;
+  const scriptType = document.getElementById('scriptType').value;
+  const content = document.getElementById('scriptContent').value;
+  
+  if (!name || !content) {
+    alert('请填写脚本名称和内容');
+    return;
+  }
+  
+  try {
+    const res = await fetch(`${API_BASE}/jobs/scripts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, description, script_type: scriptType, content })
+    });
+    const data = await res.json();
+    if (data.success) {
+      alert('脚本保存成功！');
+      closeScriptFormModal();
+      loadScripts();
+      loadScriptTemplates();
+    } else {
+      alert('保存失败: ' + data.error);
+    }
+  } catch (e) { console.error('saveScript failed:', e); alert('保存失败'); }
+}
+
+async function useScript(id) {
+  const res = await fetch(`${API_BASE}/jobs/scripts`);
+  const data = await res.json();
+  if (data.success) {
+    const script = data.data.find(s => s.id == id);
+    if (script) {
+      document.getElementById('jobCommand').value = script.content;
+      closeScriptModal();
+      openJobModal();
+    }
+  }
+}
+
+async function deleteScript(id) {
+  if (!confirm('确定删除此脚本吗？')) return;
+  try {
+    const res = await fetch(`${API_BASE}/jobs/scripts/${id}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (data.success) {
+      alert('脚本已删除');
+      loadScripts();
+      loadScriptTemplates();
+    } else {
+      alert('删除失败: ' + data.error);
+    }
+  } catch (e) { console.error('deleteScript failed:', e); alert('删除失败'); }
+}
+</script>

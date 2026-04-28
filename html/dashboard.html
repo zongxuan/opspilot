@@ -1,0 +1,172 @@
+<div class="page-header">
+            <h1 class="page-title">运维控制台</h1>
+            <p class="page-subtitle">实时监控企业IT基础设施健康状态</p>
+          </div>
+          
+          <!-- Metric Cards -->
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <div class="metric-header">
+                <div class="metric-icon blue">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>
+                </div>
+                <span class="metric-title">总主机数</span>
+              </div>
+              <div class="metric-value">248</div>
+              <div class="metric-trend up">↑ 12% 较上周</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-header">
+                <div class="metric-icon green">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                </div>
+                <span class="metric-title">在线率</span>
+              </div>
+              <div class="metric-value">98.4%</div>
+              <div class="metric-trend up">↑ 0.2% 较昨日</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-header">
+                <div class="metric-icon orange">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                </div>
+                <span class="metric-title">活跃告警</span>
+              </div>
+              <div class="metric-value text-warning">23</div>
+              <div class="metric-trend down">↓ 8 较昨日</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-header">
+                <div class="metric-icon purple">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+                </div>
+                <span class="metric-title">作业执行</span>
+              </div>
+              <div class="metric-value">1,847</div>
+              <div class="metric-trend up">↑ 156 今日</div>
+            </div>
+          </div>
+          
+          <!-- P1: Trend Prediction Card -->
+          <div class="metrics-grid" style="margin-top: 16px;">
+            <div class="metric-card" style="border-left: 3px solid var(--cyan);">
+              <div class="metric-header">
+                <div class="metric-icon cyan">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                </div>
+                <span class="metric-title">趋势预测</span>
+              </div>
+              <div class="metric-value" id="predictedAlerts">--</div>
+              <div class="metric-trend stable">24h 预计告警数</div>
+            </div>
+            <div class="metric-card" style="border-left: 3px solid var(--success);">
+              <div class="metric-header">
+                <div class="metric-icon green">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+                </div>
+                <span class="metric-title">SLA 达成率</span>
+              </div>
+              <div class="metric-value" id="slaScore">--%</div>
+              <div class="metric-trend up">当前可用性</div>
+            </div>
+            <div class="metric-card" style="border-left: 3px solid var(--warning);">
+              <div class="metric-header">
+                <div class="metric-icon orange">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                </div>
+                <span class="metric-title">自动化规则</span>
+              </div>
+              <div class="metric-value" id="activeRules">--</div>
+              <div class="metric-trend">活跃规则数</div>
+            </div>
+            <div class="metric-card" style="border-left: 3px solid var(--danger);">
+              <div class="metric-header">
+                <div class="metric-icon red">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                </div>
+                <span class="metric-title">MTTR</span>
+              </div>
+              <div class="metric-value" id="avgMttr">--</div>
+              <div class="metric-trend">平均恢复时间</div>
+            </div>
+          </div>
+          
+          <!-- Quick Entry -->
+          <div class="quick-entry-grid">
+            <div class="quick-entry-item" onclick="navigateTo('server')">
+              <div class="quick-entry-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>
+              </div>
+              <div class="quick-entry-name">服务器监控</div>
+            </div>
+            <div class="quick-entry-item" onclick="navigateTo('app')">
+              <div class="quick-entry-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+              </div>
+              <div class="quick-entry-name">应用监控</div>
+            </div>
+            <div class="quick-entry-item" onclick="navigateTo('log')">
+              <div class="quick-entry-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+              </div>
+              <div class="quick-entry-name">日志管理</div>
+            </div>
+            <div class="quick-entry-item" onclick="navigateTo('alert')">
+              <div class="quick-entry-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/></svg>
+              </div>
+              <div class="quick-entry-name">告警中心</div>
+            </div>
+            <div class="quick-entry-item" onclick="navigateTo('cicd')">
+              <div class="quick-entry-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              </div>
+              <div class="quick-entry-name">CICD</div>
+            </div>
+          </div>
+          
+          <!-- P0-P3: New Feature Quick Entry -->
+          <div class="quick-entry-grid">
+            <div class="quick-entry-item" onclick="navigateTo('sla-dashboard')">
+              <div class="quick-entry-icon" style="background: linear-gradient(135deg, #22c55e, #16a34a);">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+              </div>
+              <div class="quick-entry-name">SLA仪表盘</div>
+            </div>
+            <div class="quick-entry-item" onclick="navigateTo('trend-dashboard')">
+              <div class="quick-entry-icon" style="background: linear-gradient(135deg, #06b6d4, #0891b2);">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+              </div>
+              <div class="quick-entry-name">趋势分析</div>
+            </div>
+            <div class="quick-entry-item" onclick="navigateTo('automation')">
+              <div class="quick-entry-icon" style="background: linear-gradient(135deg, #f59e0b, #d97706);">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+              </div>
+              <div class="quick-entry-name">自动化管理</div>
+            </div>
+          </div>
+          
+          <!-- Charts Row -->
+          <div class="charts-row">
+            <div class="chart-card">
+              <div class="chart-header">
+                <span class="chart-title">系统资源使用率</span>
+                <div class="chart-legend">
+                  <div class="legend-item"><span class="legend-dot" style="background:#3b82f6"></span> CPU</div>
+                  <div class="legend-item"><span class="legend-dot" style="background:#22c55e"></span> 内存</div>
+                  <div class="legend-item"><span class="legend-dot" style="background:#06b6d4"></span> 网络</div>
+                </div>
+              </div>
+              <div class="chart-area">
+                <svg class="chart-svg" id="mainChart" viewBox="0 0 800 200" preserveAspectRatio="none"></svg>
+              </div>
+            </div>
+            <div class="alert-list-card">
+              <div class="alert-list-header">
+                <span class="chart-title">最新告警</span>
+                <span class="text-secondary" style="font-size:12px;cursor:pointer" onclick="navigateTo('alert')">查看全部 →</span>
+              </div>
+              <div id="alertList"></div>
+            </div>
+          </div>

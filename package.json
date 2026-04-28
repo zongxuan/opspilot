@@ -1,0 +1,47 @@
+{
+  "name": "opspilot",
+  "version": "2.0.0",
+  "description": "现代化运维管理平台 - 集资产管理、工单管理、监控告警、作业编排于一体",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "JWT_SECRET=dev-secret node server/index.js",
+    "pm2": "pm2 start ecosystem.config.js",
+    "pm2:stop": "pm2 stop opspilot",
+    "pm2:restart": "pm2 restart opspilot",
+    "pm2:logs": "pm2 logs opspilot",
+    "test": "jest",
+    "test:coverage": "jest --coverage",
+    "lint": "eslint server/**/*.js",
+    "format": "prettier --write \"server/**/*.js\" \"html/**/*.html\""
+  },
+  "keywords": [
+    "ops",
+    "运维",
+    "资产管理",
+    "工单管理",
+    "监控告警",
+    "作业编排"
+  ],
+  "author": "OpsPilot Team",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "sql.js": "^1.8.0",
+    "ssh2": "^1.14.0",
+    "jsonwebtoken": "^9.0.0",
+    "cors": "^2.8.5",
+    "body-parser": "^1.20.2",
+    "cookie-parser": "^1.4.6",
+    "helmet": "^7.0.0",
+    "crypto": "^1.0.1"
+  },
+  "devDependencies": {
+    "jest": "^29.5.0",
+    "eslint": "^8.40.0",
+    "prettier": "^2.8.8"
+  }
+}

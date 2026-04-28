@@ -1,0 +1,317 @@
+/* ============================================
+   RESPONSIVE DESIGN - P1-5 修复
+   ============================================ */
+
+/* 平板设备 (768px - 1024px) */
+@media screen and (max-width: 1024px) {
+  :root {
+    --sidenav-width: 180px;
+  }
+  
+  .sidenav {
+    width: 180px;
+  }
+  
+  .main-content {
+    margin-left: 180px;
+  }
+  
+  .card-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  .table-container {
+    overflow-x: auto;
+  }
+  
+  .modal-content {
+    max-width: 90%;
+    max-height: 90vh;
+  }
+}
+
+/* 手机设备 (< 768px) */
+@media screen and (max-width: 768px) {
+  :root {
+    --sidenav-width: 0px;
+    --nav-height: 50px;
+  }
+  
+  /* 隐藏侧边栏，改为底部导航 */
+  .sidenav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    top: auto;
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    padding: 8px 0;
+    background: var(--bg-secondary);
+    border-top: 1px solid var(--border-color);
+    z-index: 1000;
+  }
+  
+  .sidenav .nav-section {
+    display: none;
+  }
+  
+  .sidenav .nav-item {
+    flex: 1;
+    justify-content: center;
+    padding: 8px;
+    border-radius: 0;
+  }
+  
+  .sidenav .nav-item .nav-icon {
+    margin-right: 0;
+  }
+  
+  .sidenav .nav-item .nav-text {
+    display: none;
+  }
+  
+  /* 主内容区域 */
+  .main-content {
+    margin-left: 0;
+    margin-bottom: 60px;
+  }
+  
+  /* 卡片网格 */
+  .card-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  /* 表格 */
+  .table-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  
+  .data-table {
+    min-width: 600px;
+  }
+  
+  /* 模态框 */
+  .modal-content {
+    width: 95%;
+    max-height: 85vh;
+    margin: 10px;
+    padding: 16px;
+  }
+  
+  .modal-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  
+  .modal-footer {
+    flex-direction: column;
+  }
+  
+  .modal-footer .btn {
+    width: 100%;
+    margin: 4px 0;
+  }
+  
+  /* 表单 */
+  .form-group {
+    flex-direction: column;
+  }
+  
+  .form-group label {
+    width: 100%;
+    margin-bottom: 8px;
+  }
+  
+  .form-group input,
+  .form-group select,
+  .form-group textarea {
+    width: 100%;
+  }
+  
+  /* 按钮 */
+  .btn-group {
+    flex-direction: column;
+  }
+  
+  .btn-group .btn {
+    width: 100%;
+    margin: 4px 0;
+  }
+  
+  /* 导航栏 */
+  .navbar {
+    padding: 0 12px;
+  }
+  
+  .navbar-brand {
+    font-size: 16px;
+  }
+  
+  .navbar-menu {
+    display: none;
+  }
+  
+  /* 搜索框 */
+  .search-box {
+    width: 100%;
+    margin: 8px 0;
+  }
+  
+  /* 统计卡片 */
+  .stat-card {
+    padding: 12px;
+  }
+  
+  .stat-card .stat-value {
+    font-size: 24px;
+  }
+  
+  /* 图表容器 */
+  .chart-container {
+    height: 250px;
+  }
+  
+  /* 操作按钮 */
+  .action-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .action-bar .btn {
+    width: 100%;
+    margin: 4px 0;
+  }
+}
+
+/* 小屏手机 (< 480px) */
+@media screen and (max-width: 480px) {
+  :root {
+    font-size: 13px;
+  }
+  
+  .main-content {
+    padding: 8px;
+  }
+  
+  .card {
+    padding: 12px;
+  }
+  
+  .modal-content {
+    width: 100%;
+    height: 100%;
+    max-height: 100vh;
+    border-radius: 0;
+  }
+  
+  .stat-card .stat-value {
+    font-size: 20px;
+  }
+  
+  .chart-container {
+    height: 200px;
+  }
+}
+
+/* 打印样式 (P1-14 修复) */
+@media print {
+  .sidenav,
+  .navbar,
+  .statusbar,
+  .modal,
+  .btn,
+  .action-bar {
+    display: none !important;
+  }
+  
+  .main-content {
+    margin: 0;
+    padding: 0;
+    background: white;
+    color: black;
+  }
+  
+  .card {
+    break-inside: avoid;
+    box-shadow: none;
+    border: 1px solid #ccc;
+  }
+  
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  
+  .data-table th,
+  .data-table td {
+    border: 1px solid #ccc;
+    padding: 8px;
+  }
+  
+  .data-table th {
+    background: #f0f0f0;
+  }
+}
+
+/* 横屏手机 */
+@media screen and (max-width: 768px) and (orientation: landscape) {
+  .sidenav {
+    display: none;
+  }
+  
+  .main-content {
+    margin-bottom: 0;
+  }
+  
+  .card-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* 高分辨率屏幕 */
+@media screen and (min-width: 1920px) {
+  :root {
+    --sidenav-width: 260px;
+  }
+  
+  .sidenav {
+    width: 260px;
+  }
+  
+  .main-content {
+    margin-left: 260px;
+  }
+  
+  .card-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* 触摸设备优化 */
+@media (hover: none) and (pointer: coarse) {
+  .btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  
+  .nav-item {
+    min-height: 44px;
+  }
+  
+  .form-group input,
+  .form-group select {
+    min-height: 44px;
+    font-size: 16px; /* 防止 iOS 自动缩放 */
+  }
+}

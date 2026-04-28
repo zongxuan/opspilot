@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SLA 配置管理 - ops-platform</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .sla-config-page {
+      padding: 20px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+    }
+    .page-header h1 {
+      margin: 0;
+      color: #1e3a5f;
+    }
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .btn-primary {
+      background: #3498db;
+      color: white;
+    }
+    .btn-primary:hover {
+      background: #2980b9;
+    }
+    .btn-secondary {
+      background: #95a5a6;
+      color: white;
+    }
+    .btn-danger {
+      background: #e74c3c;
+      color: white;
+    }
+
+    /* 预警提示 */
+    .warning-banner {
+      background: #fdebd0;
+      border-left: 4px solid #f39c12;
+      padding: 15px 20px;
+      margin-bottom: 20px;
+      border-radius: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .warning-banner.critical {
+      background: #fadbd8;
+      border-left-color: #e74c3c;
+    }
+
+    /* SLA 配置列表 */
+    .sla-config-list {
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      margin-bottom: 30px;
+    }
+    .config-item {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr 100px;
+      padding: 20px;
+      border-bottom: 1px solid #f5f5f5;
+      align-items: center;
+    }
+    .config-item:hover {
+      background: #f8f9fa;
+    }
+    .config-item .name {
+      font-weight: 600;
+      font-size: 16px;
+    }
+    .config-item .service {
+      color: #95a5a6;
+      font-size: 13px;
+    }
+    .config-item .metric-type {
+      color: #7f8c8d;
+      font-size: 13px;
+    }
+    .config-item .target {
+      font-weight: 500;
+      color: #2c3e50;
+    }
+
+    /* 弹窗 */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal.active {
+      display: flex;
+    }
+    .modal-content {
+      background: white;
+      border-radius: 8px;
+      width: 500px;
+      max-width: 90%;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-header {
+      padding: 20px;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-header h2 {
+      margin: 0;
+    }
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 24px;
+      cursor: pointer;
+      color: #95a5a6;
+    }
+    .modal-body {
+      padding: 20px;
+    }
+    .form-group {
+      margin-bottom: 20px;
+    }
+    .form-group label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 500;
+      color: #2c3e50;
+    }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    .form-group .hint {
+      margin-top: 5px;
+      font-size: 12px;
+      color: #95a5a6;
+    }
+    .modal-footer {
+      padding: 20px;
+      border-top: 1px solid #eee;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* 状态标签 */
+    .status-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .status-badge.healthy { background: #d5f5e3; color: #27ae60; }
+    .status-badge.warning { background: #fdebd0; color: #e67e22; }
+    .status-badge.critical { background: #fadbd8; color: #e74c3c; }
+
+    /* 加载状态 */
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: #95a5a6;
+    }
+  </style>
+</head>
+<body>
+  <div class="sla-config-page">
+    <div class="page-header">
+      <h1>⚙️ SLA 配置管理</h1>
+      <button class="btn btn-primary" onclick="openCreateModal()">+ 新建 SLA</button>
+    </div>
+
+    <!-- 预警提示 -->
+    <div id="warning-banner"></div>
+
+    <!-- SLA 配置列表 -->
+    <div class="sla-config-list">
+      <div id="config-list">
+        <div class="loading">加载中...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 创建/编辑弹窗 -->
+  <div class="modal" id="config-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modal-title">新建 SLA 配置</h2>
+        <button class="modal-close" onclick="closeModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="sla-form">
+          <input type="hidden" id="sla-id">
+          <div class="form-group">
+            <label>SLA 名称 *</label>
+            <input type="text" id="sla-name" placeholder="例如：核心服务可用性" required>
+          </div>
+          <div class="form-group">
+            <label>关联服务</label>
+            <input type="text" id="sla-service" placeholder="例如：core-services">
+          </div>
+          <div class="form-group">
+            <label>指标类型 *</label>
+            <select id="sla-metric-type" required>
+              <option value="availability">可用性 (%)</option>
+              <option value="response_time_minutes">响应时间 (分钟)</option>
+              <option value="mttr_minutes">修复时间 (分钟)</option>
+              <option value="completion_rate">完成率 (%)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>目标值 *</label>
+            <input type="number" id="sla-target" step="0.1" placeholder="例如：99.9" required>
+            <div class="hint">SLA 目标值，例如可用性 99.9% 或响应时间 15 分钟</div>
+          </div>
+          <div class="form-group">
+            <label>警告阈值</label>
+            <input type="number" id="sla-warning" step="0.1" placeholder="例如：99.5">
+            <div class="hint">低于此值时发出警告</div>
+          </div>
+          <div class="form-group">
+            <label>严重阈值</label>
+            <input type="number" id="sla-critical" step="0.1" placeholder="例如：99.0">
+            <div class="hint">低于此值时视为违规</div>
+          </div>
+          <div class="form-group">
+            <label>统计周期</label>
+            <select id="sla-period">
+              <option value="daily">每日</option>
+              <option value="weekly">每周</option>
+              <option value="monthly" selected>每月</option>
+            </select>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+        <button class="btn btn-primary" onclick="saveConfig()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = '/api';
+
+    // ========== 初始化 ==========
+    document.addEventListener('DOMContentLoaded', () => {
+      loadConfigs();
+      loadWarnings();
+    });
+
+    // ========== 加载配置列表 ==========
+    async function loadConfigs() {
+      try {
+        const res = await fetch(`${API_BASE}/sla/configs`, {
+          headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          renderConfigList(data.data);
+        }
+      } catch (err) {
+        console.error('Failed to load configs:', err);
+        document.getElementById('config-list').innerHTML = '<div class="loading">加载失败</div>';
+      }
+    }
+
+    // ========== 加载预警 ==========
+    async function loadWarnings() {
+      try {
+        const res = await fetch(`${API_BASE}/sla/warnings`, {
+          headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+        });
+        const data = await res.json();
+
+        if (data.success && data.warnings_count > 0) {
+          const banner = document.getElementById('warning-banner');
+          const critical = data.critical_count > 0;
+          banner.className = `warning-banner ${critical ? 'critical' : ''}`;
+          banner.innerHTML = `
+            <div>
+              <strong>${critical ? '🚨' : '⚠️'} SLA 预警</strong>
+              <span style="margin-left: 10px;">
+                ${data.critical_count > 0 ? `${data.critical_count} 个 SLA 已违规` : ''}
+                ${data.warning_count > 0 ? `${data.warning_count} 个 SLA 接近违规` : ''}
+              </span>
+            </div>
+            <a href="sla-dashboard.html" class="btn btn-secondary">查看详情</a>
+          `;
+        }
+      } catch (err) {
+        console.error('Failed to load warnings:', err);
+      }
+    }
+
+    // ========== 渲染配置列表 ==========
+    function renderConfigList(configs) {
+      const container = document.getElementById('config-list');
+
+      if (!configs || configs.length === 0) {
+        container.innerHTML = '<div class="loading">暂无 SLA 配置，点击右上角按钮创建</div>';
+        return;
+      }
+
+      const metricTypeNames = {
+        'availability': '可用性',
+        'response_time_minutes': '响应时间',
+        'mttr_minutes': '修复时间',
+        'completion_rate': '完成率'
+      };
+
+      container.innerHTML = configs.map(config => `
+        <div class="config-item">
+          <div>
+            <div class="name">${config.name}</div>
+            <div class="service">${config.service_name || '全局'}</div>
+          </div>
+          <div>
+            <div class="metric-type">${metricTypeNames[config.metric_type] || config.metric_type}</div>
+          </div>
+          <div>
+            <div class="target">目标: ${config.target_value}${getUnit(config.metric_type)}</div>
+            <div class="metric-type">警告: ${config.warning_threshold || '-'} / 严重: ${config.critical_threshold || '-'}</div>
+          </div>
+          <div>
+            <span class="status-badge healthy">${config.enabled ? '已启用' : '已禁用'}</span>
+          </div>
+          <div>
+            <button class="btn btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="editConfig(${config.id})">编辑</button>
+            <button class="btn btn-danger" style="padding: 5px 10px; font-size: 12px; margin-left: 5px;" onclick="deleteConfig(${config.id})">删除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ========== 打开创建弹窗 ==========
+    function openCreateModal() {
+      document.getElementById('modal-title').textContent = '新建 SLA 配置';
+      document.getElementById('sla-form').reset();
+      document.getElementById('sla-id').value = '';
+      document.getElementById('config-modal').classList.add('active');
+    }
+
+    // ========== 编辑配置 ==========
+    async function editConfig(id) {
+      try {
+        const res = await fetch(`${API_BASE}/sla/configs`, {
+          headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          const config = data.data.find(c => c.id === id);
+          if (config) {
+            document.getElementById('modal-title').textContent = '编辑 SLA 配置';
+            document.getElementById('sla-id').value = config.id;
+            document.getElementById('sla-name').value = config.name;
+            document.getElementById('sla-service').value = config.service_name || '';
+            document.getElementById('sla-metric-type').value = config.metric_type;
+            document.getElementById('sla-target').value = config.target_value;
+            document.getElementById('sla-warning').value = config.warning_threshold || '';
+            document.getElementById('sla-critical').value = config.critical_threshold || '';
+            document.getElementById('sla-period').value = config.measurement_period || 'monthly';
+            document.getElementById('config-modal').classList.add('active');
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load config:', err);
+      }
+    }
+
+    // ========== 保存配置 ==========
+    async function saveConfig() {
+      const id = document.getElementById('sla-id').value;
+      const config = {
+        name: document.getElementById('sla-name').value,
+        service_name: document.getElementById('sla-service').value,
+        metric_type: document.getElementById('sla-metric-type').value,
+        target_value: parseFloat(document.getElementById('sla-target').value),
+        warning_threshold: document.getElementById('sla-warning').value ? parseFloat(document.getElementById('sla-warning').value) : null,
+        critical_threshold: document.getElementById('sla-critical').value ? parseFloat(document.getElementById('sla-critical').value) : null,
+        measurement_period: document.getElementById('sla-period').value
+      };
+
+      try {
+        const url = id ? `${API_BASE}/sla/configs/${id}` : `${API_BASE}/sla/configs`;
+        const method = id ? 'PUT' : 'POST';
+
+        const res = await fetch(url, {
+          method,
+          headers: {
+            'Authorization': 'Bearer ' + localStorage.getItem('token'),
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(config)
+        });
+
+        const data = await res.json();
+
+        if (data.success) {
+          closeModal();
+          loadConfigs();
+          alert(id ? 'SLA 配置已更新' : 'SLA 配置已创建');
+        } else {
+          alert('保存失败: ' + data.error);
+        }
+      } catch (err) {
+        console.error('Failed to save config:', err);
+        alert('保存失败');
+      }
+    }
+
+    // ========== 删除配置 ==========
+    async function deleteConfig(id) {
+      if (!confirm('确定要删除此 SLA 配置吗？')) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/sla/configs/${id}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+        });
+
+        const data = await res.json();
+
+        if (data.success) {
+          loadConfigs();
+          alert('SLA 配置已删除');
+        } else {
+          alert('删除失败: ' + data.error);
+        }
+      } catch (err) {
+        console.error('Failed to delete config:', err);
+        alert('删除失败');
+      }
+    }
+
+    // ========== 关闭弹窗 ==========
+    function closeModal() {
+      document.getElementById('config-modal').classList.remove('active');
+    }
+
+    // ========== 辅助函数 ==========
+    function getUnit(metricType) {
+      const units = {
+        'availability': '%',
+        'response_time_minutes': '分钟',
+        'mttr_minutes': '分钟',
+        'completion_rate': '%'
+      };
+      return units[metricType] || '';
+    }
+  </script>
+</body>
+</html>

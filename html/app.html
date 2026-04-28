@@ -1,0 +1,42 @@
+<div class="page-header">
+            <h1 class="page-title">应用监控</h1>
+            <p class="page-subtitle">微服务架构拓扑与性能指标</p>
+          </div>
+          <div class="topology-card">
+            <div class="chart-header">
+              <span class="chart-title">服务拓扑图</span>
+            </div>
+            <svg class="topology-svg" viewBox="0 0 800 280" id="topologySvg"></svg>
+          </div>
+          <div class="app-metrics-grid">
+            <div class="app-metric-card">
+              <div class="app-metric-header">
+                <span class="app-metric-title">QPS</span>
+                <span class="text-success" style="font-size:12px">↑ 5%</span>
+              </div>
+              <div class="app-metric-value">12,847</div>
+              <div class="app-metric-chart">
+                <svg class="chart-svg" id="qpsChart" viewBox="0 0 200 60" preserveAspectRatio="none"></svg>
+              </div>
+            </div>
+            <div class="app-metric-card">
+              <div class="app-metric-header">
+                <span class="app-metric-title">平均延迟</span>
+                <span class="text-danger" style="font-size:12px">↑ 12ms</span>
+              </div>
+              <div class="app-metric-value">86ms</div>
+              <div class="app-metric-chart">
+                <svg class="chart-svg" id="latencyChart" viewBox="0 0 200 60" preserveAspectRatio="none"></svg>
+              </div>
+            </div>
+            <div class="app-metric-card">
+              <div class="app-metric-header">
+                <span class="app-metric-title">错误率</span>
+                <span class="text-success" style="font-size:12px">↓ 0.2%</span>
+              </div>
+              <div class="app-metric-value">0.8%</div>
+              <div class="app-metric-chart">
+                <svg class="chart-svg" id="errorChart" viewBox="0 0 200 60" preserveAspectRatio="none"></svg>
+              </div>
+            </div>
+          </div>

@@ -1,0 +1,234 @@
+{
+  "app": {
+    "name": "运维平台",
+    "version": "1.0.0",
+    "environment": "development"
+  },
+
+  "auth": {
+    "jwtSecret": "${JWT_SECRET}",
+    "accessTokenExpiry": "2h",
+    "refreshTokenExpiry": "7d",
+    "maxLoginAttempts": 5,
+    "lockoutDuration": 1800
+  },
+
+  "assets": {
+    "statuses": {
+      "active": {
+        "label": "运行中",
+        "color": "#22c55e",
+        "icon": "check-circle"
+      },
+      "inactive": {
+        "label": "已停用",
+        "color": "#6b7280",
+        "icon": "pause-circle"
+      },
+      "maintenance": {
+        "label": "维护中",
+        "color": "#f59e0b",
+        "icon": "tool"
+      },
+      "offline": {
+        "label": "已离线",
+        "color": "#ef4444",
+        "icon": "x-circle"
+      }
+    },
+    "environments": ["production", "staging", "testing", "development"],
+    "categories": ["physical", "cloud", "network", "storage", "security"],
+    "defaultRetentionDays": 365,
+    "maxUploadSize": 10485760
+  },
+
+  "workorders": {
+    "types": {
+      "incident": {
+        "label": "故障",
+        "sla": { "critical": 1, "high": 4, "medium": 24, "low": 72 },
+        "autoAssign": false
+      },
+      "request": {
+        "label": "请求",
+        "sla": { "critical": 4, "high": 8, "medium": 48, "low": 120 },
+        "autoAssign": true
+      },
+      "change": {
+        "label": "变更",
+        "sla": { "critical": 24, "high": 48, "medium": 168, "low": 336 },
+        "autoAssign": false,
+        "requiresApproval": true
+      },
+      "problem": {
+        "label": "问题",
+        "sla": { "critical": 168, "high": 336, "medium": 720, "low": 1440 },
+        "autoAssign": false
+      }
+    },
+    "priorities": ["critical", "high", "medium", "low"],
+    "statuses": ["pending", "in_progress", "resolved", "closed", "cancelled"],
+    "autoCloseDays": 7
+  },
+
+  "alerts": {
+    "severities": {
+      "critical": {
+        "label": "严重",
+        "color": "#ef4444",
+        "notify": ["email", "sms", "wechat"],
+        "cooldown": 300
+      },
+      "warning": {
+        "label": "警告",
+        "color": "#f59e0b",
+        "notify": ["email", "wechat"],
+        "cooldown": 600
+      },
+      "info": {
+        "label": "信息",
+        "color": "#06b6d4",
+        "notify": ["email"],
+        "cooldown": 1800
+      }
+    },
+    "statuses": ["firing", "resolved", "acknowledged", "silenced"],
+    "defaultSilenceDuration": 86400,
+    "maxSilenceDuration": 604800
+  },
+
+  "monitoring": {
+    "collectInterval": 60000,
+    "retentionDays": {
+      "raw": 7,
+      "hourly": 30,
+      "daily": 365
+    },
+    "thresholds": {
+      "cpu": { "warning": 80, "critical": 95 },
+      "memory": { "warning": 80, "critical": 95 },
+      "disk": { "warning": 85, "critical": 95 },
+      "network": { "warning": 80, "critical": 95 }
+    }
+  },
+
+  "notifications": {
+    "channels": {
+      "email": {
+        "enabled": true,
+        "smtp": {
+          "host": "${SMTP_HOST}",
+          "port": 587,
+          "secure": true,
+          "user": "${SMTP_USER}",
+          "pass": "${SMTP_PASS}"
+        }
+      },
+      "sms": {
+        "enabled": true,
+        "provider": "aliyun",
+        "accessKey": "${SMS_ACCESS_KEY}",
+        "secretKey": "${SMS_SECRET_KEY}"
+      },
+      "wechat": {
+        "enabled": true,
+        "corpId": "${WECHAT_CORP_ID}",
+        "agentId": "${WECHAT_AGENT_ID}",
+        "secret": "${WECHAT_SECRET}"
+      }
+    },
+    "templates": {
+      "alert": {
+        "email": "templates/alert-email.html",
+        "sms": "templates/alert-sms.txt"
+      },
+      "workorder": {
+        "email": "templates/workorder-email.html"
+      }
+    }
+  },
+
+  "automation": {
+    "enabled": true,
+    "rules": {
+      "autoRestartOnFailure": {
+        "enabled": true,
+        "maxAttempts": 3,
+        "cooldown": 60
+      },
+      "autoScaleOnLoad": {
+        "enabled": false,
+        "cpuThreshold": 80,
+        "scaleUp": 1,
+        "scaleDown": 1
+      },
+      "autoCloseResolved": {
+        "enabled": true,
+        "afterDays": 7
+      }
+    }
+  },
+
+  "logging": {
+    "level": "${LOG_LEVEL:info}",
+    "format": "json",
+    "outputs": ["console", "file"],
+    "file": {
+      "path": "${LOG_PATH:./logs}",
+      "maxSize": "10m",
+      "maxFiles": 30
+    }
+  },
+
+  "security": {
+    "rateLimit": {
+      "windowMs": 60000,
+      "max": 100
+    },
+    "cors": {
+      "origins": "${CORS_ORIGIN:*}",
+      "methods": ["GET", "POST", "PUT", "DELETE", "PATCH"],
+      "credentials": true
+    },
+    "helmet": {
+      "contentSecurityPolicy": true,
+      "xssFilter": true,
+      "noSniff": true
+    }
+  },
+
+  "integrations": {
+    "git": {
+      "enabled": true,
+      "providers": ["github", "gitlab", "gitee"]
+    },
+    "cicd": {
+      "enabled": true,
+      "providers": ["jenkins", "gitlab-ci", "github-actions"]
+    },
+    "ticket": {
+      "enabled": true,
+      "providers": ["jira", "feishu"]
+    }
+  },
+
+  "ui": {
+    "theme": {
+      "default": "dark",
+      "options": ["light", "dark", "auto"]
+    },
+    "language": {
+      "default": "zh-CN",
+      "options": ["zh-CN", "en-US"]
+    },
+    "pageSize": {
+      "default": 50,
+      "options": [20, 50, 100, 200]
+    },
+    "refreshInterval": {
+      "dashboard": 30000,
+      "alerts": 10000,
+      "assets": 60000
+    }
+  }
+}

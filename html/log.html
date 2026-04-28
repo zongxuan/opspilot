@@ -1,0 +1,27 @@
+<div class="page-header">
+            <h1 class="page-title">日志管理</h1>
+            <p class="page-subtitle">分布式日志采集与实时搜索</p>
+          </div>
+          <div class="log-search-bar">
+            <input type="text" id="logSearchInput" class="log-search-input" placeholder="搜索关键词，如: error, exception, timeout...">
+            <select id="logLevelFilter" class="filter-bar select" style="width:140px">
+              <option value="">全部级别</option>
+              <option value="error">ERROR</option>
+              <option value="warn">WARN</option>
+              <option value="info">INFO</option>
+              <option value="debug">DEBUG</option>
+            </select>
+            <select class="filter-bar select" style="width:140px">
+              <option value="1h">最近1小时</option>
+              <option value="6h">最近6小时</option>
+              <option value="24h">最近24小时</option>
+              <option value="7d">最近7天</option>
+            </select>
+            <button class="btn btn-primary">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              搜索
+            </button>
+          </div>
+          <div class="log-list">
+            <div id="logList"></div>
+          </div>

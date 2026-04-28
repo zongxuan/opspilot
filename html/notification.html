@@ -1,0 +1,224 @@
+<div class="page-header">
+  <div class="header-left">
+    <h1 class="page-title">通知渠道</h1>
+    <p class="page-subtitle">渠道配置 · 消息模板 · 升级规则 · 发送日志</p>
+  </div>
+  <div class="header-actions">
+    <button class="btn-primary" onclick="openChannelModal()">+ 新增渠道</button>
+  </div>
+</div>
+
+<!-- Tab导航 -->
+<div class="tab-bar">
+  <button class="tab-btn active" data-tab="channels" onclick="switchTab('channels')">渠道管理</button>
+  <button class="tab-btn" data-tab="templates" onclick="switchTab('templates')">消息模板</button>
+  <button class="tab-btn" data-tab="escalations" onclick="switchTab('escalations')">升级规则</button>
+  <button class="tab-btn" data-tab="logs" onclick="switchTab('logs')">发送日志</button>
+</div>
+
+<!-- 渠道管理 -->
+<div id="tab-channels" class="tab-content active">
+  <div class="data-table">
+    <div class="table-header">
+      <span style="flex:0 0 40px">#</span>
+      <span style="flex:0 0 150px">渠道名称</span>
+      <span style="flex:0 0 80px">类型</span>
+      <span style="flex:0 0 80px">状态</span>
+      <span style="flex:0 0 140px">创建时间</span>
+      <span style="flex:1">操作</span>
+    </div>
+    <div id="channelsTable"><div class="table-loading"><div class="spinner"></div>加载中...</div></div>
+  </div>
+</div>
+
+<!-- 消息模板 -->
+<div id="tab-templates" class="tab-content" style="display:none">
+  <div style="margin-bottom:12px">
+    <button class="btn-primary btn-sm" onclick="openTemplateModal()">+ 新增模板</button>
+  </div>
+  <div class="data-table">
+    <div class="table-header">
+      <span style="flex:0 0 40px">#</span>
+      <span style="flex:0 0 150px">模板名称</span>
+      <span style="flex:0 0 80px">渠道类型</span>
+      <span style="flex:1">内容预览</span>
+      <span style="flex:0 0 100px">操作</span>
+    </div>
+    <div id="templatesTable"><div class="table-loading"><div class="spinner"></div>加载中...</div></div>
+  </div>
+</div>
+
+<!-- 升级规则 -->
+<div id="tab-escalations" class="tab-content" style="display:none">
+  <div style="margin-bottom:12px">
+    <button class="btn-primary btn-sm" onclick="openEscalationModal()">+ 新增升级规则</button>
+  </div>
+  <div class="data-table">
+    <div class="table-header">
+      <span style="flex:0 0 40px">#</span>
+      <span style="flex:0 0 150px">规则名称</span>
+      <span style="flex:0 0 100px">事件类型</span>
+      <span style="flex:0 0 80px">步骤</span>
+      <span style="flex:0 0 120px">关联渠道</span>
+      <span style="flex:0 0 100px">延迟(秒)</span>
+      <span style="flex:0 0 80px">状态</span>
+      <span style="flex:0 0 100px">操作</span>
+    </div>
+    <div id="escalationsTable"><div class="table-loading"><div class="spinner"></div>加载中...</div></div>
+  </div>
+</div>
+
+<!-- 发送日志 -->
+<div id="tab-logs" class="tab-content" style="display:none">
+  <div class="filter-bar">
+    <form id="logFilterForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <select name="status" class="filter-select">
+        <option value="">全部状态</option>
+        <option value="sent">已发送</option>
+        <option value="failed">失败</option>
+        <option value="pending">待处理</option>
+      </select>
+      <select name="event_type" class="filter-select">
+        <option value="">全部事件</option>
+        <option value="alert_firing">告警触发</option>
+        <option value="alert_resolved">告警解决</option>
+        <option value="wo_created">工单创建</option>
+        <option value="wo_closed">工单关闭</option>
+      </select>
+      <button type="button" class="btn-primary btn-sm" onclick="loadLogs(1)">筛选</button>
+    </form>
+  </div>
+  <div class="data-table">
+    <div class="table-header">
+      <span style="flex:0 0 40px">#</span>
+      <span style="flex:0 0 120px">事件类型</span>
+      <span style="flex:0 0 100px">渠道</span>
+      <span style="flex:1">发送目标</span>
+      <span style="flex:0 0 80px">状态</span>
+      <span style="flex:0 0 140px">发送时间</span>
+    </div>
+    <div id="logsTable"><div class="table-loading"><div class="spinner"></div>加载中...</div></div>
+    <div id="logsPagination" class="pagination-container"></div>
+  </div>
+</div>
+
+<!-- 渠道编辑弹窗 -->
+<div id="channelModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1000;align-items:center;justify-content:center;" onclick="if(event.target===this)closeChannelModal()">
+  <div style="width:520px;background:#fff;border-radius:8px;padding:24px;max-height:80vh;overflow-y:auto;">
+    <h3 id="channelModalTitle" style="margin:0 0 20px;font-size:16px">新增渠道</h3>
+    <form id="channelForm" onsubmit="saveChannel(event)">
+      <div class="form-group">
+        <label>渠道名称 *</label>
+        <input type="text" name="name" required placeholder="例如: 飞书主通知">
+      </div>
+      <div class="form-group">
+        <label>渠道类型 *</label>
+        <select name="type" required onchange="onChannelTypeChange(this.value)">
+          <option value="">选择类型</option>
+          <option value="feishu">飞书</option>
+          <option value="email">邮件</option>
+          <option value="slack">Slack</option>
+        </select>
+      </div>
+      <div id="configFields"></div>
+      <div class="form-group">
+        <label>启用</label>
+        <input type="checkbox" name="enabled" checked>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">保存</button>
+        <button type="button" class="btn-secondary" onclick="closeChannelModal()">取消</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 模板编辑弹窗 -->
+<div id="templateModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1000;align-items:center;justify-content:center;" onclick="if(event.target===this)closeTemplateModal()">
+  <div style="width:600px;background:#fff;border-radius:8px;padding:24px;max-height:80vh;overflow-y:auto;">
+    <h3 id="templateModalTitle" style="margin:0 0 20px;font-size:16px">新增模板</h3>
+    <form id="templateForm" onsubmit="saveTemplate(event)">
+      <div class="form-group">
+        <label>模板名称 *</label>
+        <input type="text" name="name" required placeholder="例如: alert_firing">
+      </div>
+      <div class="form-group">
+        <label>渠道类型 *</label>
+        <select name="channel_type" required>
+          <option value="feishu">飞书</option>
+          <option value="email">邮件</option>
+          <option value="slack">Slack</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>标题模板</label>
+        <input type="text" name="subject" placeholder="支持 {{alertName}} 等变量">
+      </div>
+      <div class="form-group">
+        <label>内容模板 *</label>
+        <textarea name="content" rows="6" required placeholder="支持变量: {{alertName}}, {{severity}}, {{summary}}, {{description}}, {{created_at}}, {{worker_name}}"></textarea>
+      </div>
+      <div class="form-group">
+        <label>可用变量(逗号分隔)</label>
+        <input type="text" name="variables" placeholder="alertName, severity, summary">
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">保存</button>
+        <button type="button" class="btn-secondary" onclick="closeTemplateModal()">取消</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 升级规则弹窗 -->
+<div id="escalationModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1000;align-items:center;justify-content:center;" onclick="if(event.target===this)closeEscalationModal()">
+  <div style="width:520px;background:#fff;border-radius:8px;padding:24px;max-height:80vh;overflow-y:auto;">
+    <h3 id="escalationModalTitle" style="margin:0 0 20px;font-size:16px">新增升级规则</h3>
+    <form id="escalationForm" onsubmit="saveEscalation(event)">
+      <div class="form-group">
+        <label>规则名称 *</label>
+        <input type="text" name="name" required>
+      </div>
+      <div class="form-group">
+        <label>事件类型 *</label>
+        <select name="event_type" required>
+          <option value="">选择事件</option>
+          <option value="alert_firing">告警触发</option>
+          <option value="alert_resolved">告警解决</option>
+          <option value="wo_created">工单创建</option>
+          <option value="wo_closed">工单关闭</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>条件表达式</label>
+        <input type="text" name="condition_expr" placeholder="例如: severity='critical' AND duration>30">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>步骤顺序 *</label>
+          <input type="number" name="step_order" value="1" required>
+        </div>
+        <div class="form-group">
+          <label>延迟(秒)</label>
+          <input type="number" name="delay_seconds" value="0">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>通知渠道 *</label>
+        <select name="channel_id" id="escalationChannelSelect" required>
+          <option value="">选择渠道</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>启用</label>
+        <input type="checkbox" name="enabled" checked>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">保存</button>
+        <button type="button" class="btn-secondary" onclick="closeEscalationModal()">取消</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/js/extracted/notification-render.js"></script>

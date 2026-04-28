@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>趋势分析 - ops-platform</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .trend-dashboard {
+      padding: 20px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .trend-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+    }
+    .trend-header h1 {
+      margin: 0;
+      color: #1e3a5f;
+    }
+
+    /* 预测卡片 */
+    .prediction-cards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+    .prediction-card {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .prediction-card h3 {
+      margin: 0 0 15px 0;
+      font-size: 14px;
+      color: #7f8c8d;
+    }
+    .prediction-card .value {
+      font-size: 36px;
+      font-weight: bold;
+      color: #2c3e50;
+    }
+    .prediction-card .trend {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 10px;
+      font-size: 14px;
+    }
+    .trend.up { color: #e74c3c; }
+    .trend.down { color: #27ae60; }
+    .trend.stable { color: #95a5a6; }
+
+    /* 异常列表 */
+    .anomaly-section {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      margin-bottom: 30px;
+    }
+    .anomaly-section h2 {
+      margin: 0 0 20px 0;
+      font-size: 18px;
+    }
+    .anomaly-item {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      padding: 15px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+    }
+    .anomaly-item.warning {
+      background: #fdebd0;
+      border-left: 4px solid #f39c12;
+    }
+    .anomaly-item.critical {
+      background: #fadbd8;
+      border-left: 4px solid #e74c3c;
+    }
+    .anomaly-icon {
+      font-size: 24px;
+    }
+    .anomaly-content {
+      flex: 1;
+    }
+    .anomaly-content h4 {
+      margin: 0 0 5px 0;
+    }
+    .anomaly-content p {
+      margin: 0;
+      font-size: 13px;
+      color: #7f8c8d;
+    }
+    .anomaly-time {
+      color: #95a5a6;
+      font-size: 12px;
+    }
+
+    /* 容量预警 */
+    .capacity-section {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+    .capacity-card {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .capacity-card h3 {
+      margin: 0 0 20px 0;
+      font-size: 16px;
+    }
+
+    /* 趋势图占位 */
+    .chart-placeholder {
+      height: 250px;
+      background: #f8f9fa;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #95a5a6;
+    }
+    .chart-placeholder .icon {
+      font-size: 48px;
+      margin-bottom: 10px;
+    }
+
+    /* 任务状态 */
+    .scheduler-status {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      margin-bottom: 30px;
+    }
+    .task-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid #f5f5f5;
+    }
+    .task-row:last-child {
+      border-bottom: none;
+    }
+    .task-name {
+      font-weight: 500;
+    }
+    .task-status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .status-badge {
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+    }
+    .status-badge.success { background: #d5f5e3; color: #27ae60; }
+    .status-badge.running { background: #d6eaf8; color: #3498db; }
+    .status-badge.failed { background: #fadbd8; color: #e74c3c; }
+    .status-badge.idle { background: #f5f5f5; color: #95a5a6; }
+
+    /* 刷新按钮 */
+    .refresh-btn {
+      padding: 8px 16px;
+      background: #3498db;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .refresh-btn:hover {
+      background: #2980b9;
+    }
+
+    /* 加载状态 */
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: #95a5a6;
+    }
+  </style>
+</head>
+<body>
+  <div class="trend-dashboard">
+    <div class="trend-header">
+      <h1>📈 趋势分析</h1>
+      <button class="refresh-btn" onclick="loadAllData()">🔄 刷新</button>
+    </div>
+
+    <!-- 预测卡片 -->
+    <div class="prediction-cards">
+      <div class="prediction-card">
+        <h3>📊 预测 24h 告警量</h3>
+        <div class="value" id="predicted-alerts">-</div>
+        <div class="trend" id="alerts-trend">
+          <span class="icon">→</span>
+          <span>加载中...</span>
+        </div>
+      </div>
+      <div class="prediction-card">
+        <h3>🚨 当前异常</h3>
+        <div class="value" id="anomaly-count">-</div>
+        <div class="trend">
+          <span id="anomaly-detail">-</span>
+        </div>
+      </div>
+      <div class="prediction-card">
+        <h3>💾 容量预警</h3>
+        <div class="value" id="capacity-alerts">-</div>
+        <div class="trend">
+          <span id="capacity-detail">-</span>
+        </div>
+      </div>
+      <div class="prediction-card">
+        <h3>⏱️ 平均 MTTR</h3>
+        <div class="value" id="avg-mttr">-</div>
+        <div class="trend" id="mttr-trend">
+          <span>-</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 异常列表 -->
+    <div class="anomaly-section">
+      <h2>🔍 异常检测结果</h2>
+      <div id="anomaly-list">
+        <div class="loading">加载中...</div>
+      </div>
+    </div>
+
+    <!-- 容量预警 -->
+    <div class="capacity-section">
+      <div class="capacity-card">
+        <h3>💾 容量预警</h3>
+        <div id="capacity-alerts-list">
+          <div class="loading">加载中...</div>
+        </div>
+      </div>
+      <div class="capacity-card">
+        <h3>📈 容量预测</h3>
+        <div id="capacity-predictions-list">
+          <div class="loading">加载中...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 趋势图 -->
+    <div class="capacity-card" style="margin-bottom: 30px;">
+      <h3>📊 告警趋势图</h3>
+      <div class="chart-placeholder" id="trend-chart">
+        <div class="icon">📈</div>
+        <div>趋势图加载中...</div>
+        <div style="font-size: 12px; margin-top: 10px;">需要安装图表库以显示</div>
+      </div>
+    </div>
+
+    <!-- 定时任务状态 -->
+    <div class="scheduler-status">
+      <h2>⏰ 定时任务状态</h2>
+      <div id="scheduler-tasks">
+        <div class="loading">加载中...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = '/api';
+
+    // ========== 初始化 ==========
+    document.addEventListener('DOMContentLoaded', () => {
+      loadAllData();
+    });
+
+    // ========== 加载所有数据 ==========
+    async function loadAllData() {
+      await Promise.all([
+        loadDashboard(),
+        loadSchedulerStatus()
+      ]);
+    }
+
+    // ========== 加载仪表盘数据 ==========
+    async function loadDashboard() {
+      try {
+        const res = await fetch(`${API_BASE}/trend/dashboard`, {
+          headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          renderPredictionCards(data.summary);
+          renderAnomalies(data.details.anomalies);
+          renderCapacity(data.details.capacity);
+        }
+      } catch (err) {
+        console.error('Failed to load dashboard:', err);
+      }
+    }
+
+    // ========== 渲染预测卡片 ==========
+    function renderPredictionCards(summary) {
+      // 预测告警量
+      if (summary.prediction) {
+        document.getElementById('predicted-alerts').textContent = summary.prediction.next_24h_alerts;
+        const trendEl = document.getElementById('alerts-trend');
+        const trend = summary.prediction.trend;
+        const percent = summary.prediction.trend_percent;
+        let icon = '→';
+        let className = 'stable';
+        if (trend === 'increasing') {
+          icon = '↑';
+          className = 'up';
+        } else if (trend === 'decreasing') {
+          icon = '↓';
+          className = 'down';
+        }
+        trendEl.innerHTML = `<span class="icon">${icon}</span><span class="${className}">${percent > 0 ? '+' : ''}${percent}%</span>`;
+      }
+
+      // 异常数量
+      document.getElementById('anomaly-count').textContent = summary.anomalies.count;
+      document.getElementById('anomaly-detail').textContent =
+        `${summary.anomalies.critical} 严重, ${summary.anomalies.warning} 警告`;
+
+      // 容量预警
+      document.getElementById('capacity-alerts').textContent = summary.capacity.alerts_count;
+      document.getElementById('capacity-detail').textContent =
+        `${summary.capacity.critical_alerts} 严重预警`;
+    }
+
+    // ========== 渲染异常列表 ==========
+    function renderAnomalies(anomalies) {
+      const container = document.getElementById('anomaly-list');
+
+      if (!anomalies || anomalies.length === 0) {
+        container.innerHTML = `
+          <div style="text-align: center; padding: 20px; color: #27ae60;">
+            ✅ 未检测到异常
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = anomalies.map(a => `
+        <div class="anomaly-item ${a.severity}">
+          <div class="anomaly-icon">${a.severity === 'critical' ? '🚨' : '⚠️'}</div>
+          <div class="anomaly-content">
+            <h4>${a.type === 'alert_spike' ? '告警量激增' : a.type === 'p1_spike' ? 'P1 告警激增' : 'MTTR 增加'}</h4>
+            <p>${a.message}</p>
+          </div>
+          <div class="anomaly-time">${a.hour || '-'}</div>
+        </div>
+      `).join('');
+    }
+
+    // ========== 渲染容量预警 ==========
+    function renderCapacity(capacity) {
+      const alertsContainer = document.getElementById('capacity-alerts-list');
+      const predictionsContainer = document.getElementById('capacity-predictions-list');
+
+      // 告警列表
+      if (!capacity.alerts || capacity.alerts.length === 0) {
+        alertsContainer.innerHTML = `
+          <div style="text-align: center; padding: 20px; color: #27ae60;">
+            ✅ 无容量预警
+          </div>
+        `;
+      } else {
+        alertsContainer.innerHTML = capacity.alerts.slice(0, 5).map(a => `
+          <div class="task-row">
+            <div>
+              <strong>${a.asset_name}</strong>
+              <div style="font-size: 12px; color: #7f8c8d;">${a.message}</div>
+            </div>
+            <span class="status-badge ${a.severity}">${a.severity === 'critical' ? '严重' : '警告'}</span>
+          </div>
+        `).join('');
+      }
+
+      // 预测列表
+      if (!capacity.predictions || capacity.predictions.length === 0) {
+        predictionsContainer.innerHTML = `
+          <div style="text-align: center; padding: 20px; color: #27ae60;">
+            ✅ 近期无容量风险
+          </div>
+        `;
+      } else {
+        predictionsContainer.innerHTML = capacity.predictions.slice(0, 5).map(p => `
+          <div class="task-row">
+            <div>
+              <strong>${p.asset_name}</strong>
+              <div style="font-size: 12px; color: #7f8c8d;">
+                预计 ${p.days_until_full} 天后满 (${p.predicted_full_date})
+              </div>
+            </div>
+            <span style="color: #e67e22;">⚠️</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    // ========== 加载定时任务状态 ==========
+    async function loadSchedulerStatus() {
+      try {
+        const res = await fetch(`${API_BASE}/trend/scheduler/status`, {
+          headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          renderSchedulerTasks(data.tasks);
+        }
+      } catch (err) {
+        console.error('Failed to load scheduler status:', err);
+      }
+    }
+
+    // ========== 渲染定时任务 ==========
+    function renderSchedulerTasks(tasks) {
+      const container = document.getElementById('scheduler-tasks');
+
+      const taskNames = {
+        alertAggregation: '告警聚合',
+        anomalyDetection: '异常检测',
+        capacityCheck: '容量检查'
+      };
+
+      const taskRows = Object.entries(tasks).map(([key, task]) => `
+        <div class="task-row">
+          <div class="task-name">${taskNames[key] || key}</div>
+          <div class="task-status">
+            <span class="status-badge ${task.status}">${getTaskStatusText(task.status)}</span>
+            <span style="color: #95a5a6; font-size: 12px;">
+              ${task.lastRun ? '上次运行: ' + new Date(task.lastRun).toLocaleString('zh-CN') : '未运行'}
+            </span>
+          </div>
+        </div>
+      `).join('');
+
+      container.innerHTML = taskRows;
+    }
+
+    function getTaskStatusText(status) {
+      const texts = {
+        success: '成功',
+        running: '运行中',
+        failed: '失败',
+        idle: '待运行'
+      };
+      return texts[status] || status;
+    }
+  </script>
+</body>
+</html>

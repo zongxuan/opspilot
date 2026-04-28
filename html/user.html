@@ -1,0 +1,27 @@
+<div class="page-header">
+            <h1 class="page-title">用户管理</h1>
+            <p class="page-subtitle">系统用户与权限管理</p>
+          </div>
+          <div class="filter-bar" style="margin-bottom:16px">
+            <input type="text" id="um-search" placeholder="搜索用户名/姓名..." style="height:36px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px;flex:1;max-width:300px" oninput="filterUserTable()">
+            <button class="btn btn-primary" onclick="openCreateUserModal()">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
+              新增用户
+            </button>
+          </div>
+          <div class="data-table">
+            <div class="table-header">
+              <span>用户名</span>
+              <span>角色</span>
+              <span>状态</span>
+              <span>最后登录</span>
+              <span>操作</span>
+            </div>
+            <div id="userTable" style="min-height:300px">
+              <table style="width:100%;border-collapse:collapse">
+                <tbody id="userTableBody">
+                  <tr><td colspan="5" style="text-align:center;color:var(--text-secondary);padding:40px">加载中...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>

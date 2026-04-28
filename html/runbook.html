@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>告警处理手册 - Runbook</title>
+  <link rel="stylesheet" href="css/modern.css">
+  <style>
+    .page-header { margin-bottom: 24px; }
+    .page-header h2 { margin: 0 0 8px; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 500; }
+    .tag.critical { background: #fee; color: #c00; }
+    .tag.major { background: #ffe; color: #c60; }
+    .tag.warning { background: #eef; color: #06c; }
+    .tag.low { background: #efe; color: #060; }
+    .empty-state { text-align: center; padding: 48px; color: #888; }
+  </style>
+</head>
+<body>
+  <div class="page-container">
+    <div class="page-header">
+      <h2>告警处理手册 (Runbook)</h2>
+      <p>管理告警处理流程和标准操作程序</p>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn btn-primary" onclick="loadRunbooks()">刷新</button>
+      <button class="btn btn-success" onclick="showCreateDialog()">+ 新建</button>
+    </div>
+
+    <div class="card">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>告警名称</th>
+            <th>级别</th>
+            <th>标题</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="runbook-table-body">
+          <tr><td colspan="4" class="empty-state">加载中...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Create Dialog -->
+  <div id="create-dialog" class="modal" style="display:none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>新建 Runbook</h3>
+        <button class="btn-close" onclick="closeCreateDialog()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>告警名称</label>
+          <input type="text" id="rb-alert-name" placeholder="如: high_cpu">
+        </div>
+        <div class="form-group">
+          <label>级别</label>
+          <select id="rb-severity">
+            <option value="">-- 选择级别 --</option>
+            <option value="critical">Critical</option>
+            <option value="major">Major</option>
+            <option value="warning">Warning</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>标题</label>
+          <input type="text" id="rb-title" placeholder="Runbook标题">
+        </div>
+        <div class="form-group">
+          <label>处理步骤 (SOP)</label>
+          <textarea id="rb-procedure" rows="6" placeholder="输入处理步骤..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>SOP链接</label>
+          <input type="text" id="rb-sop-url" placeholder="https://...">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeCreateDialog()">取消</button>
+        <button class="btn btn-primary" onclick="submitRunbook()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- View Dialog -->
+  <div id="view-dialog" class="modal" style="display:none;">
+    <div class="modal-content" style="max-width:700px;">
+      <div class="modal-header">
+        <h3 id="view-title">Runbook 详情</h3>
+        <button class="btn-close" onclick="closeViewDialog()">&times;</button>
+      </div>
+      <div class="modal-body" id="view-content">
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeViewDialog()">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/extracted/runbook-render.js"></script>
+</body>
+</html>

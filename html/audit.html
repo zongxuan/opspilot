@@ -1,0 +1,32 @@
+<div class="page-header">
+            <h1 class="page-title">审计日志</h1>
+            <p class="page-subtitle">用户操作行为审计追踪</p>
+          </div>
+          <div class="filter-bar" style="margin-bottom:16px">
+            <input type="text" id="audit-search" placeholder="搜索操作内容..." style="height:36px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px;flex:1;max-width:300px" oninput="renderAuditTable(window._auditLogs || [])">
+            <select id="audit-type-filter" onchange="renderAuditTable(window._auditLogs || [])" style="height:36px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px">
+              <option value="">全部类型</option>
+              <option value="login">登录登出</option>
+              <option value="create">创建</option>
+              <option value="update">更新</option>
+              <option value="delete">删除</option>
+              <option value="deploy">部署</option>
+            </select>
+          </div>
+          <div class="data-table">
+            <div class="table-header">
+              <span>时间</span>
+              <span>用户</span>
+              <span>操作类型</span>
+              <span>操作内容</span>
+              <span>IP地址</span>
+              <span>结果</span>
+            </div>
+            <div id="auditTable" style="min-height:300px">
+              <table style="width:100%;border-collapse:collapse">
+                <tbody id="auditTableBody">
+                  <tr><td colspan="6" style="text-align:center;color:var(--text-secondary);padding:40px">加载中...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>

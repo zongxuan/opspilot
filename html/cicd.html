@@ -1,0 +1,59 @@
+<div class="page-header">
+            <h1 class="page-title">CICD</h1>
+            <p class="page-subtitle">持续集成与持续部署流水线</p>
+          </div>
+          <div class="pipeline-list">
+            <div class="pipeline-item">
+              <span class="pipeline-status success"></span>
+              <div class="pipeline-info">
+                <div class="pipeline-name">user-service / main</div>
+                <div class="pipeline-meta">最近构建: 3分钟前 · #2384 成功</div>
+              </div>
+              <div class="pipeline-actions">
+                <button class="btn btn-secondary">构建</button>
+                <button class="btn btn-primary">部署</button>
+              </div>
+            </div>
+            <div class="pipeline-item">
+              <span class="pipeline-status running"></span>
+              <div class="pipeline-info">
+                <div class="pipeline-name">order-service / develop</div>
+                <div class="pipeline-meta">正在构建: 编译中... · #892</div>
+              </div>
+              <div class="pipeline-actions">
+                <button class="btn btn-secondary" disabled>构建中</button>
+              </div>
+            </div>
+            <div class="pipeline-item">
+              <span class="pipeline-status failed"></span>
+              <div class="pipeline-info">
+                <div class="pipeline-name">payment-service / main</div>
+                <div class="pipeline-meta">构建失败: 2小时前 · #561 单元测试失败</div>
+              </div>
+              <div class="pipeline-actions">
+                <button class="btn btn-secondary">日志</button>
+                <button class="btn btn-secondary">重试</button>
+              </div>
+            </div>
+            <div class="pipeline-item">
+              <span class="pipeline-status success"></span>
+              <div class="pipeline-info">
+                <div class="pipeline-name">gateway-service / main</div>
+                <div class="pipeline-meta">最近构建: 5小时前 · #1247 成功</div>
+              </div>
+              <div class="pipeline-actions">
+                <button class="btn btn-secondary">构建</button>
+                <button class="btn btn-primary">部署</button>
+              </div>
+            </div>
+            <div class="pipeline-item">
+              <span class="pipeline-status pending"></span>
+              <div class="pipeline-info">
+                <div class="pipeline-name">notification-service / feature/notice</div>
+                <div class="pipeline-meta">等待构建 · #89</div>
+              </div>
+              <div class="pipeline-actions">
+                <button class="btn btn-secondary">构建</button>
+              </div>
+            </div>
+          </div>

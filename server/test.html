@@ -1,0 +1,4176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpsPilot 运维平台</title>
+  <style>
+    /* ============================================
+       CSS VARIABLES & RESET
+       ============================================ */
+    :root {
+      --bg-primary: #0a0a0f;
+      --bg-secondary: #12121a;
+      --bg-hover: #1a1a24;
+      --bg-active: #1e1e2a;
+      --border-color: rgba(255,255,255,0.08);
+      --border-light: rgba(255,255,255,0.04);
+      
+      --primary: #3b82f6;
+      --primary-hover: #60a5fa;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --purple: #a855f7;
+      --cyan: #06b6d4;
+      
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #475569;
+      
+      --font-sans: "SF Pro Display", "PingFang SC", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "SF Mono", "JetBrains Mono", "Fira Code", monospace;
+      
+      --nav-height: 56px;
+      --sidenav-width: 220px;
+      --statusbar-height: 32px;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    html, body {
+      height: 100%;
+      font-family: var(--font-sans);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-size: 14px;
+      line-height: 1.5;
+      overflow: hidden;
+    }
+    
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; }
+    input, select, textarea { font-family: inherit; }
+    ul, ol { list-style: none; }
+    
+    /* ============================================
+       SCROLLBAR
+       ============================================ */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+    
+    /* ============================================
+       LAYOUT
+       ============================================ */
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    
+    /* Top Navbar */
+    .navbar {
+      height: var(--nav-height);
+      background: rgba(18,18,26,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      gap: 24px;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+    }
+    
+    .navbar-logo {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, var(--primary), var(--cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .navbar-search {
+      flex: 1;
+      max-width: 400px;
+      position: relative;
+    }
+    
+    .navbar-search input {
+      width: 100%;
+      height: 36px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 18px;
+      padding: 0 16px 0 40px;
+      color: var(--text-primary);
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+    
+    .navbar-search input:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: var(--bg-hover);
+    }
+    
+    .navbar-search input::placeholder {
+      color: var(--text-muted);
+    }
+    
+    .navbar-search svg {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      width: 16px;
+      height: 16px;
+    }
+    
+    .navbar-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    
+    .navbar-icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      transition: all 0.2s;
+      position: relative;
+    }
+    
+    .navbar-icon-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+    
+    .navbar-icon-btn .badge {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 8px;
+      height: 8px;
+      background: var(--danger);
+      border-radius: 50%;
+    }
+    
+    .navbar-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--purple), var(--primary));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: white;
+    }
+    
+    /* Main Container */
+    .main-container {
+      display: flex;
+      flex: 1;
+      margin-top: var(--nav-height);
+      height: calc(100vh - var(--nav-height));
+    }
+    
+    /* Sidebar */
+    .sidebar {
+      width: var(--sidenav-width);
+      background: var(--bg-secondary);
+      border-right: 1px solid var(--border-color);
+      overflow-y: auto;
+      padding: 12px 0;
+      flex-shrink: 0;
+    }
+    
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+      position: relative;
+      border-left: 3px solid transparent;
+    }
+    
+    .nav-item:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+    
+    .nav-item.active {
+      background: var(--bg-hover);
+      color: var(--primary);
+      border-left-color: var(--primary);
+    }
+    
+    .nav-item svg {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+    
+    /* Content Area */
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      background: var(--bg-primary);
+    }
+    
+    /* Status Bar */
+    .statusbar {
+      height: var(--statusbar-height);
+      background: var(--bg-secondary);
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 24px;
+      font-size: 12px;
+      color: var(--text-muted);
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+    }
+    
+    .statusbar-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    
+    .statusbar-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+    
+    .statusbar-dot.online { background: var(--success); }
+    .statusbar-dot.warning { background: var(--warning); }
+    .statusbar-dot.error { background: var(--danger); }
+    
+    /* ============================================
+       PAGE: DASHBOARD
+       ============================================ */
+    .page {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+    
+    .page.active {
+      display: block;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .page-header {
+      margin-bottom: 24px;
+    }
+    
+    .page-title {
+      font-size: 24px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    
+    .page-subtitle {
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+    
+    /* Metric Cards */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    
+    .metric-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 20px;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .metric-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--primary), var(--cyan));
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    
+    .metric-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--primary);
+      box-shadow: 0 8px 32px rgba(59,130,246,0.15);
+    }
+    
+    .metric-card:hover::before {
+      opacity: 1;
+    }
+    
+    .metric-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    
+    .metric-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .metric-icon.blue { background: rgba(59,130,246,0.15); color: var(--primary); }
+    .metric-icon.green { background: rgba(34,197,94,0.15); color: var(--success); }
+    .metric-icon.orange { background: rgba(245,158,11,0.15); color: var(--warning); }
+    .metric-icon.purple { background: rgba(168,85,247,0.15); color: var(--purple); }
+    
+    .metric-icon svg {
+      width: 20px;
+      height: 20px;
+    }
+    
+    .metric-title {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+    
+    .metric-value {
+      font-size: 32px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      margin-bottom: 8px;
+      letter-spacing: -1px;
+    }
+    
+    .metric-trend {
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    
+    .metric-trend.up { color: var(--success); }
+    .metric-trend.down { color: var(--danger); }
+    
+    /* Charts Section */
+    .charts-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    
+    .chart-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    
+    .chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    
+    .chart-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    
+    .chart-legend {
+      display: flex;
+      gap: 16px;
+      font-size: 12px;
+    }
+    
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-secondary);
+    }
+    
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    
+    .chart-area {
+      height: 200px;
+      position: relative;
+    }
+    
+    .chart-svg {
+      width: 100%;
+      height: 100%;
+    }
+    
+    /* Alert List */
+    .alert-list-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    
+    .alert-list-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    
+    .alert-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      background: var(--bg-primary);
+      border-radius: var(--radius-sm);
+      margin-bottom: 8px;
+      transition: all 0.15s;
+    }
+    
+    .alert-item:last-child { margin-bottom: 0; }
+    .alert-item:hover { background: var(--bg-hover); }
+    
+    .alert-level {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    
+    .alert-level.critical { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+    .alert-level.warning { background: var(--warning); }
+    .alert-level.info { background: var(--primary); }
+    
+    .alert-content { flex: 1; }
+    .alert-title { font-size: 13px; margin-bottom: 2px; }
+    .alert-meta { font-size: 12px; color: var(--text-muted); }
+    
+    .alert-time {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    
+    /* Quick Entry */
+    .quick-entry-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    
+    .quick-entry-item {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 20px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .quick-entry-item:hover {
+      background: var(--bg-hover);
+      transform: translateY(-2px);
+      border-color: var(--primary);
+    }
+    
+    .quick-entry-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 12px;
+      background: linear-gradient(135deg, var(--primary), var(--cyan));
+      opacity: 0.9;
+    }
+    
+    .quick-entry-icon svg {
+      width: 22px;
+      height: 22px;
+      color: white;
+    }
+    
+    .quick-entry-name {
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+    
+    /* ============================================
+       PAGE: SERVER MONITOR
+       ============================================ */
+    .filter-bar {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+      align-items: center;
+    }
+    
+    .filter-bar select {
+      height: 36px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 0 12px;
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+    
+    .filter-bar select:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    
+    .data-table {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    
+    .table-header {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      padding: 12px 16px;
+      background: var(--bg-primary);
+      border-bottom: 1px solid var(--border-color);
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 500;
+      align-items: center;
+      box-sizing: border-box;
+    }
+    
+    .table-row {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-light);
+      align-items: center;
+      font-size: 13px;
+      transition: background 0.15s;
+      box-sizing: border-box;
+    }
+    
+    .table-row:last-child { border-bottom: none; }
+    .table-row:nth-child(even) { background: rgba(0,0,0,0.2); }
+    .table-row:hover { background: var(--bg-hover); }
+    
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 16px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    
+    .status-badge.online { background: rgba(34,197,94,0.15); color: var(--success); }
+    .status-badge.offline { background: rgba(71,85,105,0.3); color: var(--text-muted); }
+    .status-badge.warning { background: rgba(245,158,11,0.15); color: var(--warning); }
+    
+    .status-badge .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    
+    .status-badge.online .dot { animation: pulse 2s infinite; }
+    
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: var(--bg-primary);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    
+    .progress-bar .fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.3s;
+    }
+    
+    .progress-bar .fill.low { background: var(--success); }
+    .progress-bar .fill.mid { background: var(--warning); }
+    .progress-bar .fill.high { background: var(--danger); }
+    
+    .action-btns {
+      display: flex;
+      gap: 8px;
+    }
+    
+    .action-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      transition: all 0.15s;
+    }
+    
+    .action-btn:hover {
+      background: var(--bg-active);
+      color: var(--primary);
+    }
+    
+    .action-btn svg {
+      width: 16px;
+      height: 16px;
+    }
+    
+    /* ============================================
+       PAGE: APPLICATION MONITOR
+       ============================================ */
+    .topology-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 24px;
+      overflow: hidden;
+    }
+    
+    .topology-svg {
+      width: 100%;
+      height: 300px;
+    }
+    
+    .app-metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    
+    .app-metric-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    
+    .app-metric-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    
+    .app-metric-title {
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+    
+    .app-metric-value {
+      font-size: 28px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      margin-bottom: 8px;
+    }
+    
+    .app-metric-chart {
+      height: 60px;
+    }
+    
+    /* ============================================
+       PAGE: LOG MANAGEMENT
+       ============================================ */
+    .log-search-bar {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    
+    .log-search-input {
+      flex: 1;
+      height: 40px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 0 16px;
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+    
+    .log-search-input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    
+    .log-list {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    
+    .log-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-light);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      display: grid;
+      grid-template-columns: 160px 60px 1fr 120px;
+      gap: 16px;
+      align-items: center;
+    }
+    
+    .log-item:last-child { border-bottom: none; }
+    .log-item:nth-child(even) { background: rgba(0,0,0,0.2); }
+    
+    .log-time { color: var(--text-muted); }
+    
+    .log-level-tag {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+    }
+    
+    .log-level-tag.error { background: rgba(239,68,68,0.2); color: var(--danger); }
+    .log-level-tag.warn { background: rgba(245,158,11,0.2); color: var(--warning); }
+    .log-level-tag.info { background: rgba(59,130,246,0.2); color: var(--primary); }
+    .log-level-tag.debug { background: rgba(71,85,105,0.3); color: var(--text-muted); }
+    
+    .log-content { color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .log-source { color: var(--text-secondary); }
+    
+    /* ============================================
+       PAGE: ALERT CENTER
+       ============================================ */
+    .alert-stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    
+    .alert-stat-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    
+    .alert-stat-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .alert-stat-icon.critical { background: rgba(239,68,68,0.15); color: var(--danger); }
+    .alert-stat-icon.warning { background: rgba(245,158,11,0.15); color: var(--warning); }
+    .alert-stat-icon.info { background: rgba(59,130,246,0.15); color: var(--primary); }
+    .alert-stat-icon.total { background: rgba(168,85,247,0.15); color: var(--purple); }
+    
+    .alert-stat-icon svg {
+      width: 22px;
+      height: 22px;
+    }
+    
+    .alert-stat-info .value {
+      font-size: 24px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+    
+    .alert-stat-info .label {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    
+    /* ============================================
+       PAGE: JOB EXECUTION
+       ============================================ */
+    .job-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    
+    .job-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, var(--primary), var(--cyan));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    
+    .job-icon svg {
+      width: 24px;
+      height: 24px;
+      color: white;
+    }
+    
+    .job-info { flex: 1; }
+    .job-name { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+    .job-meta { font-size: 12px; color: var(--text-secondary); display: flex; gap: 16px; }
+    
+    .job-actions { display: flex; gap: 8px; }
+    
+    .btn {
+      height: 32px;
+      padding: 0 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+    
+    .btn-secondary {
+      background: transparent;
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+    
+    .btn-secondary:hover {
+      background: var(--bg-hover);
+      border-color: var(--text-muted);
+    }
+    
+    .btn svg {
+      width: 14px;
+      height: 14px;
+    }
+    
+    /* ============================================
+       PAGE: CONFIG MANAGEMENT
+       ============================================ */
+    .config-layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 20px;
+      min-height: 500px;
+    }
+    
+    .config-tree {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 16px;
+      overflow-y: auto;
+    }
+    
+    .config-tree-header {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    
+    .tree-item {
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-secondary);
+      transition: all 0.15s;
+    }
+    
+    .tree-item:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+    
+    .tree-item.active {
+      background: var(--bg-hover);
+      color: var(--primary);
+    }
+    
+    .tree-item svg {
+      width: 16px;
+      height: 16px;
+    }
+    
+    .tree-children {
+      padding-left: 24px;
+    }
+    
+    .config-editor {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    
+    .config-editor-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    
+    .config-editor-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    
+    .config-key-value {
+      display: grid;
+      gap: 12px;
+    }
+    
+    .config-row {
+      display: grid;
+      grid-template-columns: 200px 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+    
+    .config-key {
+      height: 36px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 0 12px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--primary);
+    }
+    
+    .config-value {
+      height: 36px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 0 12px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+    
+    /* ============================================
+       PAGE: SERVICE CATALOG
+       ============================================ */
+    .service-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+    
+    .service-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 24px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .service-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--primary);
+      box-shadow: 0 12px 40px rgba(59,130,246,0.15);
+    }
+    
+    .service-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, var(--primary), var(--cyan));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 16px;
+    }
+    
+    .service-icon svg {
+      width: 28px;
+      height: 28px;
+      color: white;
+    }
+    
+    .service-name {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    
+    .service-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+    
+    /* ============================================
+       PAGE: CICD
+       ============================================ */
+    .pipeline-list {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    
+    .pipeline-item {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-light);
+      transition: background 0.15s;
+    }
+    
+    .pipeline-item:last-child { border-bottom: none; }
+    .pipeline-item:hover { background: var(--bg-hover); }
+    
+    .pipeline-status {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    
+    .pipeline-status.success { background: var(--success); }
+    .pipeline-status.running { background: var(--primary); animation: pulse 1.5s infinite; }
+    .pipeline-status.failed { background: var(--danger); }
+    .pipeline-status.pending { background: var(--text-muted); }
+    
+    .pipeline-info { flex: 1; }
+    .pipeline-name { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .pipeline-meta { font-size: 12px; color: var(--text-secondary); }
+    
+    .pipeline-actions {
+      display: flex;
+      gap: 8px;
+    }
+    
+    /* ============================================
+       PAGE: ASSET INVENTORY
+       ============================================ */
+    .asset-tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 20px;
+      background: var(--bg-secondary);
+      border-radius: var(--radius-sm);
+      padding: 4px;
+      width: fit-content;
+    }
+    
+    .asset-tab {
+      padding: 8px 20px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    
+    .asset-tab:hover {
+      color: var(--text-primary);
+    }
+    
+    .asset-tab.active {
+      background: var(--primary);
+      color: white;
+    }
+    
+    /* ============================================
+       UTILITIES
+       ============================================ */
+    .text-primary { color: var(--text-primary); }
+    .text-secondary { color: var(--text-secondary); }
+    .text-muted { color: var(--text-muted); }
+    .text-success { color: var(--success); }
+    .text-warning { color: var(--warning); }
+    .text-danger { color: var(--danger); }
+    
+    .mt-4 { margin-top: 16px; }
+    .mb-4 { margin-bottom: 16px; }
+    
+    .flex { display: flex; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    
+    /* ============================================
+       FORM SECTIONS
+       ============================================ */
+    .form-section {
+      margin-bottom: 20px;
+    }
+    
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    
+    .section-physical { color: var(--primary); border-color: rgba(59,130,246,0.3); }
+    .section-cloud { color: var(--cyan); border-color: rgba(6,182,212,0.3); }
+    .section-virtual { color: var(--purple); border-color: rgba(168,85,247,0.3); }
+    .section-network { color: var(--success); border-color: rgba(34,197,94,0.3); }
+    .section-lb { color: var(--warning); border-color: rgba(245,158,11,0.3); }
+    .section-storage { color: var(--danger); border-color: rgba(239,68,68,0.3); }
+    .section-security { color: var(--danger); border-color: rgba(239,68,68,0.3); }
+    .section-facility { color: var(--text-secondary); border-color: var(--border-color); }
+    .section-terminal { color: var(--text-secondary); border-color: var(--border-color); }
+    .section-software { color: var(--text-secondary); border-color: var(--border-color); }
+    .section-common { color: var(--text-secondary); border-color: var(--border-color); margin-top: 16px; }
+    
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    
+    .field-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    
+    .field-item label {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    
+    .field-item input,
+    .field-item select,
+    .field-item textarea {
+      height: 36px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 0 12px;
+      color: var(--text-primary);
+      font-size: 13px;
+      transition: all 0.15s;
+    }
+    
+    .field-item input:focus,
+    .field-item select:focus,
+    .field-item textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: var(--bg-hover);
+    }
+    
+    .field-item input::placeholder,
+    .field-item textarea::placeholder {
+      color: var(--text-muted);
+    }
+    
+    .field-item textarea {
+      height: auto;
+      min-height: 80px;
+      padding: 10px 12px;
+      resize: vertical;
+    }
+    
+    .field-item input[type="number"] {
+      font-family: var(--font-mono);
+    }
+    
+    .form-section input:read-only,
+    .form-section select:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Navbar -->
+    <nav class="navbar">
+      <div class="navbar-logo">OpsPilot</div>
+      <div class="navbar-search">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" placeholder="Search servers, logs, configs...">
+      </div>
+      <div class="navbar-right">
+        <button class="navbar-icon-btn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span class="badge"></span>
+        </button>
+        <button class="navbar-icon-btn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        </button>
+        <div class="navbar-avatar">S</div>
+      </div>
+    </nav>
+    
+    <!-- Main Container -->
+    <div class="main-container">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <div class="nav-item active" data-page="dashboard">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+          <span>首页总览</span>
+        </div>
+        <div class="nav-item" data-page="server">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>
+          <span>服务器监控</span>
+        </div>
+        <div class="nav-item" data-page="app">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+          <span>应用监控</span>
+        </div>
+        <div class="nav-item" data-page="log">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/></svg>
+          <span>日志管理</span>
+        </div>
+        <div class="nav-item" data-page="alert">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          <span>告警中心</span>
+        </div>
+        <div class="nav-item" data-page="job">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>
+          <span>作业执行</span>
+        </div>
+        <div class="nav-item" data-page="config">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>配置管理</span>
+        </div>
+        <div class="nav-item" data-page="service">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" x2="12" y1="22" y2="12"/></svg>
+          <span>服务目录</span>
+        </div>
+        <div class="nav-item" data-page="cicd">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <span>CICD</span>
+        </div>
+        <div class="nav-item" data-page="asset">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>资产清单</span>
+        </div>
+      </aside>
+      
+      <!-- Content -->
+      <main class="content">
+        <!-- Dashboard Page -->
+        <div class="page active" id="page-dashboard">
+          <div class="page-header">
+            <h1 class="page-title">运维控制台</h1>
+            <p class="page-subtitle">实时监控企业IT基础设施健康状态</p>
+          </div>
+          
+          <!-- Metric Cards -->
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <div class="metric-header">
+                <div class="metric-icon blue">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>
+                </div>
+                <span class="metric-title">总主机数</span>
+              </div>
+              <div class="metric-value">248</div>
+              <div class="metric-trend up">↑ 12% 较上周</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-header">
+                <div class="metric-icon green">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                </div>
+                <span class="metric-title">在线率</span>
+              </div>
+              <div class="metric-value">98.4%</div>
+              <div class="metric-trend up">↑ 0.2% 较昨日</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-header">
+                <div class="metric-icon orange">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                </div>
+                <span class="metric-title">活跃告警</span>
+              </div>
+              <div class="metric-value text-warning">23</div>
+              <div class="metric-trend down">↓ 8 较昨日</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-header">
+                <div class="metric-icon purple">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+                </div>
+                <span class="metric-title">作业执行</span>
+              </div>
+              <div class="metric-value">1,847</div>
+              <div class="metric-trend up">↑ 156 今日</div>
+            </div>
+          </div>
+          
+          <!-- Quick Entry -->
+          <div class="quick-entry-grid">
+            <div class="quick-entry-item" onclick="navigateTo('server')">
+              <div class="quick-entry-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>
+              </div>
+              <div class="quick-entry-name">服务器监控</div>
+            </div>
+            <div class="quick-entry-item" onclick="navigateTo('app')">
+              <div class="quick-entry-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+              </div>
+              <div class="quick-entry-name">应用监控</div>
+            </div>
+            <div class="quick-entry-item" onclick="navigateTo('log')">
+              <div class="quick-entry-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+              </div>
+              <div class="quick-entry-name">日志管理</div>
+            </div>
+            <div class="quick-entry-item" onclick="navigateTo('alert')">
+              <div class="quick-entry-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/></svg>
+              </div>
+              <div class="quick-entry-name">告警中心</div>
+            </div>
+            <div class="quick-entry-item" onclick="navigateTo('cicd')">
+              <div class="quick-entry-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              </div>
+              <div class="quick-entry-name">CICD</div>
+            </div>
+          </div>
+          
+          <!-- Charts Row -->
+          <div class="charts-row">
+            <div class="chart-card">
+              <div class="chart-header">
+                <span class="chart-title">系统资源使用率</span>
+                <div class="chart-legend">
+                  <div class="legend-item"><span class="legend-dot" style="background:#3b82f6"></span> CPU</div>
+                  <div class="legend-item"><span class="legend-dot" style="background:#22c55e"></span> 内存</div>
+                  <div class="legend-item"><span class="legend-dot" style="background:#06b6d4"></span> 网络</div>
+                </div>
+              </div>
+              <div class="chart-area">
+                <svg class="chart-svg" id="mainChart" viewBox="0 0 800 200" preserveAspectRatio="none"></svg>
+              </div>
+            </div>
+            <div class="alert-list-card">
+              <div class="alert-list-header">
+                <span class="chart-title">最新告警</span>
+                <span class="text-secondary" style="font-size:12px;cursor:pointer" onclick="navigateTo('alert')">查看全部 →</span>
+              </div>
+              <div id="alertList"></div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Server Monitor Page -->
+        <div class="page" id="page-server">
+          <div class="page-header">
+            <h1 class="page-title">服务器监控</h1>
+            <p class="page-subtitle">实时监控所有主机资源使用情况</p>
+          </div>
+          <div class="filter-bar">
+            <select><option>全部状态</option><option>在线</option><option>离线</option><option>告警</option></select>
+            <select><option>全部机房</option><option>华北(北京)</option><option>华南(广州)</option><option>华东(上海)</option></select>
+            <select><option>全部系统</option><option>CentOS 7.9</option><option>Ubuntu 22.04</option><option>Debian 11</option></select>
+          </div>
+          <div class="data-table">
+            <div class="table-header">
+              <span>主机名</span>
+              <span>IP地址</span>
+              <span>状态</span>
+              <span>CPU</span>
+              <span>内存</span>
+              <span>磁盘</span>
+              <span>操作</span>
+            </div>
+            <div id="serverTable"></div>
+          </div>
+        </div>
+        
+        <!-- App Monitor Page -->
+        <div class="page" id="page-app">
+          <div class="page-header">
+            <h1 class="page-title">应用监控</h1>
+            <p class="page-subtitle">微服务架构拓扑与性能指标</p>
+          </div>
+          <div class="topology-card">
+            <div class="chart-header">
+              <span class="chart-title">服务拓扑图</span>
+            </div>
+            <svg class="topology-svg" viewBox="0 0 800 280" id="topologySvg"></svg>
+          </div>
+          <div class="app-metrics-grid">
+            <div class="app-metric-card">
+              <div class="app-metric-header">
+                <span class="app-metric-title">QPS</span>
+                <span class="text-success" style="font-size:12px">↑ 5%</span>
+              </div>
+              <div class="app-metric-value">12,847</div>
+              <div class="app-metric-chart">
+                <svg class="chart-svg" id="qpsChart" viewBox="0 0 200 60" preserveAspectRatio="none"></svg>
+              </div>
+            </div>
+            <div class="app-metric-card">
+              <div class="app-metric-header">
+                <span class="app-metric-title">平均延迟</span>
+                <span class="text-danger" style="font-size:12px">↑ 12ms</span>
+              </div>
+              <div class="app-metric-value">86ms</div>
+              <div class="app-metric-chart">
+                <svg class="chart-svg" id="latencyChart" viewBox="0 0 200 60" preserveAspectRatio="none"></svg>
+              </div>
+            </div>
+            <div class="app-metric-card">
+              <div class="app-metric-header">
+                <span class="app-metric-title">错误率</span>
+                <span class="text-success" style="font-size:12px">↓ 0.2%</span>
+              </div>
+              <div class="app-metric-value">0.8%</div>
+              <div class="app-metric-chart">
+                <svg class="chart-svg" id="errorChart" viewBox="0 0 200 60" preserveAspectRatio="none"></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Log Management Page -->
+        <div class="page" id="page-log">
+          <div class="page-header">
+            <h1 class="page-title">日志管理</h1>
+            <p class="page-subtitle">分布式日志采集与实时搜索</p>
+          </div>
+          <div class="log-search-bar">
+            <input type="text" class="log-search-input" placeholder="搜索关键词，如: error, exception, timeout...">
+            <select class="filter-bar select" style="width:140px">
+              <option>全部级别</option>
+              <option>ERROR</option>
+              <option>WARN</option>
+              <option>INFO</option>
+              <option>DEBUG</option>
+            </select>
+            <select class="filter-bar select" style="width:140px">
+              <option>最近1小时</option>
+              <option>最近6小时</option>
+              <option>最近24小时</option>
+              <option>最近7天</option>
+            </select>
+            <button class="btn btn-primary">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              搜索
+            </button>
+          </div>
+          <div class="log-list">
+            <div id="logList"></div>
+          </div>
+        </div>
+        
+        <!-- Alert Center Page -->
+        <div class="page" id="page-alert">
+          <div class="page-header">
+            <h1 class="page-title">告警中心</h1>
+            <p class="page-subtitle">告警规则配置与事件管理</p>
+          </div>
+          <div class="alert-stats-row">
+            <div class="alert-stat-card">
+              <div class="alert-stat-icon critical">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+              </div>
+              <div class="alert-stat-info">
+                <div class="value text-danger">7</div>
+                <div class="label">严重告警</div>
+              </div>
+            </div>
+            <div class="alert-stat-card">
+              <div class="alert-stat-icon warning">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              </div>
+              <div class="alert-stat-info">
+                <div class="value text-warning">16</div>
+                <div class="label">警告告警</div>
+              </div>
+            </div>
+            <div class="alert-stat-card">
+              <div class="alert-stat-icon info">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+              </div>
+              <div class="alert-stat-info">
+                <div class="value text-primary">28</div>
+                <div class="label">提示信息</div>
+              </div>
+            </div>
+            <div class="alert-stat-card">
+              <div class="alert-stat-icon total">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+              </div>
+              <div class="alert-stat-info">
+                <div class="value">51</div>
+                <div class="label">告警总数</div>
+              </div>
+            </div>
+          </div>
+          <div class="data-table">
+            <div class="table-header">
+              <span>告警时间</span>
+              <span>级别</span>
+              <span>告警内容</span>
+              <span>主机</span>
+              <span>状态</span>
+            </div>
+            <div id="alertTable"></div>
+          </div>
+        </div>
+        
+        <!-- Job Execution Page -->
+        <div class="page" id="page-job">
+          <div class="page-header">
+            <h1 class="page-title">作业执行</h1>
+            <p class="page-subtitle">批量任务编排与自动化执行</p>
+          </div>
+          <div id="jobList"></div>
+        </div>
+        
+        <!-- Config Management Page -->
+        <div class="page" id="page-config">
+          <div class="page-header">
+            <h1 class="page-title">配置管理</h1>
+            <p class="page-subtitle">配置项集中管理与版本控制</p>
+          </div>
+          <div class="config-layout">
+            <div class="config-tree">
+              <div class="config-tree-header">配置环境</div>
+              <div class="tree-item active">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>
+                生产环境
+              </div>
+              <div class="tree-children">
+                <div class="tree-item active">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                  用户服务 (user-service)
+                </div>
+                <div class="tree-item">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                  订单服务 (order-service)
+                </div>
+                <div class="tree-item">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                  支付服务 (payment-service)
+                </div>
+              </div>
+              <div class="tree-item">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>
+                测试环境
+              </div>
+              <div class="tree-item">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>
+                开发环境
+              </div>
+            </div>
+            <div class="config-editor">
+              <div class="config-editor-header">
+                <span class="config-editor-title">user-service 配置项</span>
+                <button class="btn btn-secondary">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  编辑
+                </button>
+              </div>
+              <div class="config-key-value">
+                <div class="config-row">
+                  <input type="text" class="config-key" value="server.port" readonly>
+                  <input type="text" class="config-value" value="8080">
+                  <button class="btn btn-secondary" style="height:36px">保存</button>
+                </div>
+                <div class="config-row">
+                  <input type="text" class="config-key" value="database.host" readonly>
+                  <input type="text" class="config-value" value="rm-2ze1234.mysql.rds.aliyuncs.com">
+                  <button class="btn btn-secondary" style="height:36px">保存</button>
+                </div>
+                <div class="config-row">
+                  <input type="text" class="config-key" value="database.poolSize" readonly>
+                  <input type="text" class="config-value" value="20">
+                  <button class="btn btn-secondary" style="height:36px">保存</button>
+                </div>
+                <div class="config-row">
+                  <input type="text" class="config-key" value="redis.cluster.nodes" readonly>
+                  <input type="text" class="config-value" value="192.168.1.10:6379,192.168.1.11:6379">
+                  <button class="btn btn-secondary" style="height:36px">保存</button>
+                </div>
+                <div class="config-row">
+                  <input type="text" class="config-key" value="log.level" readonly>
+                  <input type="text" class="config-value" value="INFO">
+                  <button class="btn btn-secondary" style="height:36px">保存</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Service Catalog Page -->
+        <div class="page" id="page-service">
+          <div class="page-header">
+            <h1 class="page-title">服务目录</h1>
+            <p class="page-subtitle">标准化服务申请与交付</p>
+          </div>
+          <div class="service-grid">
+            <div class="service-card">
+              <div class="service-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>
+              </div>
+              <div class="service-name">云主机申请</div>
+              <div class="service-desc">快速申请云服务器资源，支持多种配置规格</div>
+            </div>
+            <div class="service-card">
+              <div class="service-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>
+              </div>
+              <div class="service-name">数据库部署</div>
+              <div class="service-desc">MySQL/PostgreSQL/Redis 数据库一键部署</div>
+            </div>
+            <div class="service-card">
+              <div class="service-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+              </div>
+              <div class="service-name">负载均衡</div>
+              <div class="service-desc">配置HTTP/HTTPS负载均衡策略</div>
+            </div>
+            <div class="service-card">
+              <div class="service-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+              </div>
+              <div class="service-name">SSL证书</div>
+              <div class="service-desc">免费SSL证书申请与自动续期</div>
+            </div>
+            <div class="service-card">
+              <div class="service-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+              </div>
+              <div class="service-name">对象存储</div>
+              <div class="service-desc">海量数据安全存储与高速访问</div>
+            </div>
+            <div class="service-card">
+              <div class="service-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m8 17 4 4 4-4"/></svg>
+              </div>
+              <div class="service-name">CDN加速</div>
+              <div class="service-desc">全球节点覆盖，内容分发加速</div>
+            </div>
+            <div class="service-card">
+              <div class="service-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+              </div>
+              <div class="service-name">域名解析</div>
+              <div class="service-desc">DNS解析管理与智能解析</div>
+            </div>
+            <div class="service-card">
+              <div class="service-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+              </div>
+              <div class="service-name">安全组</div>
+              <div class="service-desc">网络访问控制与防火墙策略</div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- CICD Page -->
+        <div class="page" id="page-cicd">
+          <div class="page-header">
+            <h1 class="page-title">CICD</h1>
+            <p class="page-subtitle">持续集成与持续部署流水线</p>
+          </div>
+          <div class="pipeline-list">
+            <div class="pipeline-item">
+              <span class="pipeline-status success"></span>
+              <div class="pipeline-info">
+                <div class="pipeline-name">user-service / main</div>
+                <div class="pipeline-meta">最近构建: 3分钟前 · #2384 成功</div>
+              </div>
+              <div class="pipeline-actions">
+                <button class="btn btn-secondary">构建</button>
+                <button class="btn btn-primary">部署</button>
+              </div>
+            </div>
+            <div class="pipeline-item">
+              <span class="pipeline-status running"></span>
+              <div class="pipeline-info">
+                <div class="pipeline-name">order-service / develop</div>
+                <div class="pipeline-meta">正在构建: 编译中... · #892</div>
+              </div>
+              <div class="pipeline-actions">
+                <button class="btn btn-secondary" disabled>构建中</button>
+              </div>
+            </div>
+            <div class="pipeline-item">
+              <span class="pipeline-status failed"></span>
+              <div class="pipeline-info">
+                <div class="pipeline-name">payment-service / main</div>
+                <div class="pipeline-meta">构建失败: 2小时前 · #561 单元测试失败</div>
+              </div>
+              <div class="pipeline-actions">
+                <button class="btn btn-secondary">日志</button>
+                <button class="btn btn-secondary">重试</button>
+              </div>
+            </div>
+            <div class="pipeline-item">
+              <span class="pipeline-status success"></span>
+              <div class="pipeline-info">
+                <div class="pipeline-name">gateway-service / main</div>
+                <div class="pipeline-meta">最近构建: 5小时前 · #1247 成功</div>
+              </div>
+              <div class="pipeline-actions">
+                <button class="btn btn-secondary">构建</button>
+                <button class="btn btn-primary">部署</button>
+              </div>
+            </div>
+            <div class="pipeline-item">
+              <span class="pipeline-status pending"></span>
+              <div class="pipeline-info">
+                <div class="pipeline-name">notification-service / feature/notice</div>
+                <div class="pipeline-meta">等待构建 · #89</div>
+              </div>
+              <div class="pipeline-actions">
+                <button class="btn btn-secondary">构建</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Asset Inventory Page -->
+        <div class="page" id="page-asset">
+          <div class="page-header" style="display:flex;align-items:center;justify-content:space-between">
+            <div>
+              <h1 class="page-title">资产清单</h1>
+              <p class="page-subtitle">IT资产全生命周期管理</p>
+            </div>
+            <div style="display:flex;gap:12px">
+              <button class="btn btn-secondary" onclick="exportAssets()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                导出
+              </button>
+              <button class="btn btn-primary" onclick="openCreateModal()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
+                新增资产
+              </button>
+            </div>
+          </div>
+          
+          <!-- Stats Row -->
+          <div class="asset-stats-row" id="assetStatsRow" style="display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-bottom:24px">
+            <div class="asset-stat-card" style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius);padding:16px 20px">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px">资产总数</div>
+              <div style="font-size:28px;font-weight:700;font-family:var(--font-mono)" id="statTotal">-</div>
+            </div>
+            <div class="asset-stat-card" style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius);padding:16px 20px">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px">总价值</div>
+              <div style="font-size:28px;font-weight:700;font-family:var(--font-mono)" id="statValue">-</div>
+            </div>
+            <div class="asset-stat-card" style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius);padding:16px 20px">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px">在线数量</div>
+              <div style="font-size:28px;font-weight:700;font-family:var(--font-mono);color:var(--success)" id="statOnline">-</div>
+            </div>
+            <div class="asset-stat-card" style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius);padding:16px 20px">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px">有IP资产</div>
+              <div style="font-size:28px;font-weight:700;font-family:var(--font-mono);color:var(--cyan)" id="statWithIp">-</div>
+            </div>
+            <div class="asset-stat-card" style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius);padding:16px 20px">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px">维保到期</div>
+              <div style="font-size:28px;font-weight:700;font-family:var(--font-mono);color:var(--warning)" id="statExpiring">-</div>
+            </div>
+          </div>
+          
+          <!-- Category Group Tabs -->
+          <div class="category-group-tabs" style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+            <button class="category-group-tab active" data-group="all" onclick="selectCategoryGroup('all')" style="height:36px;padding:0 16px;background:var(--primary);color:white;border:none;border-radius:18px;cursor:pointer;font-size:13px;font-weight:500">全部</button>
+            <button class="category-group-tab" data-group="compute" onclick="selectCategoryGroup('compute')" style="height:36px;padding:0 16px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:18px;cursor:pointer;font-size:13px;font-weight:500">🖥️ 计算资源</button>
+            <button class="category-group-tab" data-group="network" onclick="selectCategoryGroup('network')" style="height:36px;padding:0 16px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:18px;cursor:pointer;font-size:13px;font-weight:500">🌐 网络CDN</button>
+            <button class="category-group-tab" data-group="software" onclick="selectCategoryGroup('software')" style="height:36px;padding:0 16px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:18px;cursor:pointer;font-size:13px;font-weight:500">⚙️ 软件服务</button>
+            <button class="category-group-tab" data-group="facility" onclick="selectCategoryGroup('facility')" style="height:36px;padding:0 16px;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:18px;cursor:pointer;font-size:13px;font-weight:500">🏢 硬件设施</button>
+          </div>
+          
+          <!-- Category Pills (shown when group selected) -->
+          <div id="categoryPillsContainer" style="display:none;margin-bottom:16px;padding:12px 16px;background:var(--bg-secondary);border-radius:var(--radius);flex-wrap:wrap;gap:8px;align-items:center">
+            <span style="font-size:12px;color:var(--text-secondary);margin-right:8px">选择分类:</span>
+            <div id="categoryPills" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+          </div>
+          
+          <!-- Filter Bar -->
+          <div class="filter-bar" style="margin-bottom:20px">
+            <input type="text" id="assetSearchInput" placeholder="搜索资产名称/编号/序列号..." style="height:36px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px;flex:1;max-width:300px" onkeyup="handleAssetSearch(event)">
+            <select id="filterCategory" onchange="loadAssets()" style="height:36px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px;display:none">
+              <option value="">全部分类</option>
+            </select>
+            <select id="filterStatus" onchange="loadAssets()" style="height:36px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px">
+              <option value="">全部状态</option>
+            </select>
+            <button class="btn btn-secondary" onclick="loadAssets()">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              搜索
+            </button>
+          </div>
+          
+          <!-- Data Table -->
+          <div class="data-table">
+            <div class="table-header" id="assetTableHeader" >
+              <span>资产编号</span>
+              <span>资产名称</span>
+              <span>分类</span>
+              <span>购买日期</span>
+              <span>保修到期</span>
+              <span>购买价格</span>
+              <span>供应商</span>
+              <span>状态</span>
+              <span>操作</span>
+            </div>
+            <div id="assetTable" style="min-height:300px">
+              <div style="padding:40px;text-align:center;color:var(--text-muted)">加载中...</div>
+            </div>
+          </div>
+          
+          <!-- Pagination -->
+          <div id="assetPagination" style="display:flex;justify-content:center;align-items:center;gap:8px;margin-top:20px">
+            <button class="btn btn-secondary" id="prevPageBtn" onclick="changePage(-1)" disabled>上一页</button>
+            <span id="pageInfo" style="font-size:13px;color:var(--text-secondary)">-</span>
+            <button class="btn btn-secondary" id="nextPageBtn" onclick="changePage(1)" disabled>下一页</button>
+          </div>
+        </div>
+      </main>
+    </div>
+    
+    <!-- Asset Modal -->
+    <div id="assetModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:200;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);align-items:center;justify-content:center">
+      <div style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:16px;width:600px;max-height:80vh;overflow:hidden;display:flex;flex-direction:column">
+        <div style="padding:20px 24px;border-bottom:1px solid var(--border-color);display:flex;align-items:center;justify-content:space-between">
+          <h3 id="modalTitle" style="font-size:16px;font-weight:600">新增资产</h3>
+          <button onclick="closeModal()" style="width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);transition:all 0.15s;background:none;border:none;cursor:pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+          </button>
+        </div>
+        <div style="padding:24px;overflow-y:auto;flex:1">
+          <form id="assetForm" onsubmit="handleAssetSubmit(event)">
+            <input type="hidden" id="formId">
+            <!-- 基础信息 -->
+            <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border-color)">基础信息</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+              <div style="margin-bottom:16px">
+                <label style="display:block;font-size:13px;color:var(--text-secondary);margin-bottom:8px">资产编号 *</label>
+                <input type="text" id="formAssetCode" required style="width:100%;height:40px;background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px">
+              </div>
+              <div style="margin-bottom:16px">
+                <label style="display:block;font-size:13px;color:var(--text-secondary);margin-bottom:8px">资产名称 *</label>
+                <input type="text" id="formName" required style="width:100%;height:40px;background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px">
+              </div>
+              
+              <div style="margin-bottom:16px">
+                <label style="display:block;font-size:13px;color:var(--text-secondary);margin-bottom:8px">服务器角色</label>
+                <select id="formServerRole" style="width:100%;height:40px;background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px">
+                  <option value="">-- 选择角色 --</option>
+                  <option value="web">Web服务器</option>
+                  <option value="api">API服务器</option>
+                  <option value="database">数据库</option>
+                  <option value="cache">缓存</option>
+                  <option value="storage">存储</option>
+                  <option value="middleware">中间件</option>
+                  <option value="k8s-node">K8s节点</option>
+                  <option value="ci-cd">CI/CD</option>
+                  <option value="git">代码仓库</option>
+                  <option value="monitor">监控</option>
+                  <option value="gateway">网关</option>
+                  <option value="firewall">防火墙</option>
+                  <option value="switch">交换机</option>
+                  <option value="cooling">空调</option>
+                </select>
+              </div>
+              <div style="margin-bottom:16px">
+                <label style="display:block;font-size:13px;color:var(--text-secondary);margin-bottom:8px">环境</label>
+                <select id="formEnvironment" style="width:100%;height:40px;background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px">
+                  <option value="">-- 选择环境 --</option>
+                  <option value="production">生产环境</option>
+                  <option value="staging">预发布环境</option>
+                  <option value="development">开发环境</option>
+                  <option value="office">办公环境</option>
+                </select>
+              </div>
+              <div style="margin-bottom:16px">
+                <label style="display:block;font-size:13px;color:var(--text-secondary);margin-bottom:8px">分类</label>
+                <select id="formCategory" onchange="toggleFormSections(this.value)" style="width:100%;height:40px;background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px"></select>
+              </div>
+              <div style="margin-bottom:16px">
+                <label style="display:block;font-size:13px;color:var(--text-secondary);margin-bottom:8px">状态</label>
+                <select id="formStatus" style="width:100%;height:40px;background:var(--bg-primary);border:1px solid var(--border-color);border-radius:var(--radius-sm);padding:0 12px;color:var(--text-primary);font-size:13px"></select>
+              </div>
+            </div>
+            
+            <!-- 物理服务器专属字段 (分类1) -->
+            <div id="sec-physical" class="form-section" style="display:none">
+              <div class="section-title section-physical">🖥️ 物理服务器配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>内网IP</label>
+                  <input type="text" id="formPrivateIp" placeholder="192.168.1.10">
+                </div>
+                <div class="field-item">
+                  <label>公网IP</label>
+                  <input type="text" id="formPublicIp" placeholder="203.0.113.10">
+                </div>
+                <div class="field-item">
+                  <label>主机名</label>
+                  <input type="text" id="formHostname" placeholder="srv-web-01">
+                </div>
+                <div class="field-item">
+                  <label>操作系统</label>
+                  <input type="text" id="formOsName" placeholder="CentOS 7.9">
+                </div>
+                <div class="field-item">
+                  <label>规格型号</label>
+                  <input type="text" id="formModel" placeholder="2xXeon Gold 6248/256GB/4x600GB SAS">
+                </div>
+                <div class="field-item">
+                  <label>厂商</label>
+                  <input type="text" id="formManufacturer" placeholder="Dell / HP / Huawei">
+                </div>
+                <div class="field-item">
+                  <label>序列号</label>
+                  <input type="text" id="formSerialNumber" placeholder="CN12345678">
+                </div>
+                <div class="field-item">
+                  <label>CPU型号</label>
+                  <input type="text" id="formCpuModel" placeholder="2xXeon Gold 6248">
+                </div>
+                <div class="field-item">
+                  <label>CPU数量(核)</label>
+                  <input type="number" id="formCpu" placeholder="32">
+                </div>
+                <div class="field-item">
+                  <label>内存(MB)</label>
+                  <input type="number" id="formMemory" placeholder="262144">
+                </div>
+                <div class="field-item">
+                  <label>磁盘信息</label>
+                  <input type="text" id="formDiskInfo" placeholder="4x600GB SAS / 2TB NVMe">
+                </div>
+                <div class="field-item">
+                  <label>GPU信息</label>
+                  <input type="text" id="formGpuInfo" placeholder="2xNVIDIA V100">
+                </div>
+                <div class="field-item">
+                  <label>电源功率(W)</label>
+                  <input type="number" id="formPowerSupply" placeholder="750">
+                </div>
+                <div class="field-item">
+                  <label>机柜位置</label>
+                  <input type="text" id="formCabinetLocation" placeholder="A-01-12">
+                </div>
+                <div class="field-item">
+                  <label>机房位置</label>
+                  <input type="text" id="formIdcLocation" placeholder="华北(北京)-T1">
+                </div>
+                <div class="field-item">
+                  <label>远程管理IP</label>
+                  <input type="text" id="formManagementIp" placeholder="172.16.0.100">
+                </div>
+                <div class="field-item">
+                  <label>远程管理接口</label>
+                  <select id="formManagementInterface">
+                    <option value="">-- 选择 --</option>
+                    <option value="iLO">iLO (HP)</option>
+                    <option value="iDRAC">iDRAC (Dell)</option>
+                    <option value="IPMI">IPMI</option>
+                    <option value="HIM">HIM (Huawei)</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>管理地址</label>
+                  <input type="text" id="formManagementUrl" placeholder="https://172.16.0.100">
+                </div>
+              </div>
+            </div>
+            
+            <!-- 虚拟机专属字段 (分类3) -->
+            <div id="sec-virtual" class="form-section" style="display:none">
+              <div class="section-title section-virtual">☁️ 虚拟机配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>宿主机</label>
+                  <input type="text" id="formHostServer" placeholder="物理服务器 hostname">
+                </div>
+                <div class="field-item">
+                  <label>虚拟化平台</label>
+                  <select id="formVirtualPlatform">
+                    <option value="">-- 选择 --</option>
+                    <option value="VMware">VMware ESXi</option>
+                    <option value="Hyper-V">Hyper-V</option>
+                    <option value="KVM">KVM</option>
+                    <option value="Xen">Xen</option>
+                    <option value="Proxmox">Proxmox</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>虚机规格</label>
+                  <input type="text" id="formVmSpec" placeholder="4vCPU/8GB/100GB">
+                </div>
+                <div class="field-item">
+                  <label>CPU数量(核)</label>
+                  <input type="number" id="formCpu" placeholder="4">
+                </div>
+                <div class="field-item">
+                  <label>内存(MB)</label>
+                  <input type="number" id="formMemory" placeholder="8192">
+                </div>
+                <div class="field-item">
+                  <label>系统盘(GB)</label>
+                  <input type="number" id="formSystemDisk" placeholder="100">
+                </div>
+                <div class="field-item">
+                  <label>数据盘(GB)</label>
+                  <input type="number" id="formDataDisk" placeholder="500">
+                </div>
+                <div class="field-item">
+                  <label>宿主机IP</label>
+                  <input type="text" id="formHostIp" placeholder="172.16.1.10">
+                </div>
+                <div class="field-item">
+                  <label>资源池</label>
+                  <input type="text" id="formResourcePool" placeholder="Production-Pool">
+                </div>
+              </div>
+            </div>
+            
+            <!-- 网络设备专属字段 (分类4) -->
+            <div id="sec-network" class="form-section" style="display:none">
+              <div class="section-title section-network">🔌 网络设备配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>设备类型</label>
+                  <select id="formNetworkType">
+                    <option value="">-- 选择 --</option>
+                    <option value="交换机">交换机 (Switch)</option>
+                    <option value="路由器">路由器 (Router)</option>
+                    <option value="防火墙">防火墙 (Firewall)</option>
+                    <option value="负载均衡">负载均衡 (LB)</option>
+                    <option value="VPN">VPN设备</option>
+                    <option value="无线AC">无线控制器 (AC)</option>
+                    <option value="光缆">光纤收发器</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>规格型号</label>
+                  <input type="text" id="formModel" placeholder="Cisco Catalyst 9300">
+                </div>
+                <div class="field-item">
+                  <label>厂商</label>
+                  <input type="text" id="formManufacturer" placeholder="Cisco / H3C / Huawei">
+                </div>
+                <div class="field-item">
+                  <label>序列号</label>
+                  <input type="text" id="formSerialNumber" placeholder="CN12345678">
+                </div>
+                <div class="field-item">
+                  <label>端口数</label>
+                  <input type="text" id="formPortCount" placeholder="48x1GE + 4x10GE">
+                </div>
+                <div class="field-item">
+                  <label>背板带宽(Gbps)</label>
+                  <input type="number" id="formBandwidth" placeholder="480">
+                </div>
+                <div class="field-item">
+                  <label>固件版本</label>
+                  <input type="text" id="formFirmwareVersion" placeholder="17.9.4">
+                </div>
+                <div class="field-item">
+                  <label>管理VLAN</label>
+                  <input type="text" id="formManagementVlan" placeholder="100">
+                </div>
+                <div class="field-item">
+                  <label>管理IP</label>
+                  <input type="text" id="formManagementIp" placeholder="172.16.1.1">
+                </div>
+                <div class="field-item">
+                  <label>管理地址</label>
+                  <input type="text" id="formManagementUrl" placeholder="https://172.16.1.1">
+                </div>
+                <div class="field-item">
+                  <label>机房位置</label>
+                  <input type="text" id="formIdcLocation" placeholder="华北(北京)-N1">
+                </div>
+                <div class="field-item">
+                  <label>机柜位置</label>
+                  <input type="text" id="formCabinetLocation" placeholder="核心-01">
+                </div>
+                <div class="field-item">
+                  <label>电源信息</label>
+                  <input type="text" id="formPowerInfo" placeholder="双电源 600W">
+                </div>
+              </div>
+            </div>
+            
+            <!-- 负载均衡专属字段 (分类5) -->
+            <div id="sec-lb" class="form-section" style="display:none">
+              <div class="section-title section-lb">⚖️ 负载均衡配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>负载均衡类型</label>
+                  <select id="formLbType">
+                    <option value="">-- 选择 --</option>
+                    <option value="SLB">四层负载均衡 (SLB)</option>
+                    <option value="ALB">七层负载均衡 (ALB)</option>
+                    <option value="CLB">传统负载均衡 (CLB)</option>
+                    <option value="Global">全球加速</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>规格</label>
+                  <select id="formLbSpec">
+                    <option value="">-- 选择 --</option>
+                    <option value="slb.s1.small">简约型 (slb.s1.small)</option>
+                    <option value="slb.s2.small">标准型 (slb.s2.small)</option>
+                    <option value="slb.s2.medium">高阶型 (slb.s2.medium)</option>
+                    <option value="slb.s3.small">增强型 (slb.s3.small)</option>
+                    <option value="slb.s3.medium">超强型 (slb.s3.medium)</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>带宽上限(Mbps)</label>
+                  <input type="number" id="formBandwidth" placeholder="100">
+                </div>
+                <div class="field-item">
+                  <label>计费方式</label>
+                  <select id="formInternetChargeType">
+                    <option value="PayByTraffic">按流量计费</option>
+                    <option value="PayByBandwidth">按带宽计费</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>协议</label>
+                  <select id="formLbProtocol">
+                    <option value="">-- 选择 --</option>
+                    <option value="TCP">TCP</option>
+                    <option value="UDP">UDP</option>
+                    <option value="HTTP">HTTP</option>
+                    <option value="HTTPS">HTTPS</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>端口</label>
+                  <input type="number" id="formPort" placeholder="443">
+                </div>
+                <div class="field-item">
+                  <label>后端端口</label>
+                  <input type="number" id="formBackendPort" placeholder="8080">
+                </div>
+                <div class="field-item">
+                  <label>地域</label>
+                  <input type="text" id="formRegionId" placeholder="cn-hangzhou">
+                </div>
+                <div class="field-item">
+                  <label>可用区</label>
+                  <input type="text" id="formZoneId" placeholder="cn-hangzhou-g">
+                </div>
+                <div class="field-item">
+                  <label>VPC</label>
+                  <input type="text" id="formVpcId" placeholder="vpc-xxxxx">
+                </div>
+                <div class="field-item">
+                  <label>主IP</label>
+                  <input type="text" id="formPrimaryIp" placeholder="47.101.20.30">
+                </div>
+                <div class="field-item">
+                  <label>后端服务器组</label>
+                  <input type="text" id="formBackendServers" placeholder='[{"ServerId":"i-xxx","Port":8080}]'>
+                </div>
+              </div>
+            </div>
+            
+            <!-- 云服务器专属字段 (分类2) -->
+            <div id="sec-cloud" class="form-section" style="display:none">
+              <div class="section-title section-cloud">☁️ 云服务器配置 (AliYun ECS)</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>云厂商</label>
+                  <select id="formCloudProvider">
+                    <option value="Aliyun">阿里云</option>
+                    <option value="AWS">AWS</option>
+                    <option value="Tencent">腾讯云</option>
+                    <option value="Huawei">华为云</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>地域 ID</label>
+                  <input type="text" id="formRegionId" placeholder="cn-hangzhou">
+                </div>
+                <div class="field-item">
+                  <label>可用区 ID</label>
+                  <input type="text" id="formZoneId" placeholder="cn-hangzhou-g">
+                </div>
+                <div class="field-item">
+                  <label>实例 ID (云端)</label>
+                  <input type="text" id="formInstanceId" placeholder="i-2zexxxxxxx">
+                </div>
+                <div class="field-item">
+                  <label>实例规格</label>
+                  <input type="text" id="formInstanceType" placeholder="ecs.g6.large">
+                </div>
+                <div class="field-item">
+                  <label>CPU (核)</label>
+                  <input type="number" id="formCpu" placeholder="2">
+                </div>
+                <div class="field-item">
+                  <label>内存 (MB)</label>
+                  <input type="number" id="formMemory" placeholder="4096">
+                </div>
+                <div class="field-item">
+                  <label>操作系统</label>
+                  <input type="text" id="formOsName" placeholder="CentOS 7.4 64位">
+                </div>
+                <div class="field-item">
+                  <label>镜像 ID</label>
+                  <input type="text" id="formImageId" placeholder="m-bp17m3f9k3n****">
+                </div>
+                <div class="field-item">
+                  <label>VPC ID</label>
+                  <input type="text" id="formVpcId" placeholder="vpc-2zeh0r1pabwtg6wcs****">
+                </div>
+                <div class="field-item">
+                  <label>交换机 VSwitch ID</label>
+                  <input type="text" id="formVswitchId" placeholder="vsw-2zeh0r1pabwtg6wcs****">
+                </div>
+                <div class="field-item">
+                  <label>私网 IP</label>
+                  <input type="text" id="formPrivateIp" placeholder="172.16.1.10">
+                </div>
+                <div class="field-item">
+                  <label>公网 IP</label>
+                  <input type="text" id="formPublicIp" placeholder="47.101.20.30">
+                </div>
+                <div class="field-item">
+                  <label>带宽 (Mbps)</label>
+                  <input type="number" id="formBandwidth" placeholder="5">
+                </div>
+                <div class="field-item">
+                  <label>计费方式</label>
+                  <select id="formInternetChargeType">
+                    <option value="PayByTraffic">按流量计费</option>
+                    <option value="PayByBandwidth">按带宽计费</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>实例计费类型</label>
+                  <select id="formInstanceChargeType">
+                    <option value="PostPaid">按量付费</option>
+                    <option value="PrePaid">包年包月</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>网络类型</label>
+                  <select id="formNetworkType">
+                    <option value="vpc">专有网络 VPC</option>
+                    <option value="classic">经典网络</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>创建时间</label>
+                  <input type="datetime-local" id="formCreationTime">
+                </div>
+                <div class="field-item">
+                  <label>到期时间</label>
+                  <input type="datetime-local" id="formExpiredTime">
+                </div>
+                <div class="field-item">
+                  <label>安全组</label>
+                  <input type="text" id="formSecurityGroups" placeholder='["sg-xxx","sg-yyy"]'>
+                </div>
+              </div>
+            </div>
+            
+            <!-- 存储设备专属字段 (分类8) -->
+
+            <!-- CDN专属字段 (分类6) -->
+            <div id="sec-cdn" class="form-section" style="display:none">
+              <div class="section-title" style="color:#f97316;border-color:rgba(249,115,22,0.3)">🌐 CDN配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>CDN服务商</label>
+                  <select id="formCdnProvider">
+                    <option value="Aliyun">阿里云CDN</option>
+                    <option value="Tencent">腾讯云CDN</option>
+                    <option value="Wangsu">网宿科技</option>
+                    <option value="Cloudflare">Cloudflare</option>
+                    <option value="AWS-CloudFront">AWS CloudFront</option>
+                    <option value="Other">其他</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>加速域名</label>
+                  <input type="text" id="formCdnDomain" placeholder="cdn.example.com">
+                </div>
+                <div class="field-item">
+                  <label>CDN类型</label>
+                  <select id="formCdnType">
+                    <option value="web">网页加速</option>
+                    <option value="download">下载加速</option>
+                    <option value="vod">点播加速</option>
+                    <option value="live">直播加速</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>源站地址</label>
+                  <input type="text" id="formOriginHost" placeholder="www.example.com 或 IP">
+                </div>
+                <div class="field-item">
+                  <label>源站类型</label>
+                  <select id="formOriginType">
+                    <option value="domain">域名</option>
+                    <option value="ip">IP</option>
+                    <option value="oss">OSS对象存储</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>回源协议</label>
+                  <select id="formOriginProtocol">
+                    <option value="http">HTTP</option>
+                    <option value="https">HTTPS</option>
+                    <option value="follow">协议跟随</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>端口</label>
+                  <input type="text" id="formCdnPort" placeholder="80/443">
+                </div>
+                <div class="field-item">
+                  <label>带宽上限(Mbps)</label>
+                  <input type="number" id="formCdnBandwidth" placeholder="1000">
+                </div>
+                <div class="field-item">
+                  <label>计费方式</label>
+                  <select id="formCdnChargeType">
+                    <option value="流量">按流量计费</option>
+                    <option value="带宽">按带宽计费</option>
+                    <option value="月95">月95带宽计费</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>SSL证书</label>
+                  <input type="text" id="formCdnCert" placeholder="证书名称或ID">
+                </div>
+                <div class="field-item" style="grid-column:1/-1">
+                  <label>缓存规则</label>
+                  <textarea id="formCdnCacheRule" rows="2" placeholder="/*.jpg: 1d&#10;/*.css: 1h"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- DNS专属字段 (分类7) -->
+            <div id="sec-dns" class="form-section" style="display:none">
+              <div class="section-title" style="color:#8b5cf6;border-color:rgba(139,92,246,0.3)">🔗 DNS配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>DNS服务商</label>
+                  <select id="formDnsProvider">
+                    <option value="Aliyun">阿里云DNS</option>
+                    <option value="Dnspod">腾讯云DNSPod</option>
+                    <option value="AWS-Route53">AWS Route53</option>
+                    <option value="Cloudflare">Cloudflare DNS</option>
+                    <option value="Godaddy">GoDaddy</option>
+                    <option value="Other">其他</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>域名</label>
+                  <input type="text" id="formDomain" placeholder="example.com">
+                </div>
+                <div class="field-item">
+                  <label>DNS类型</label>
+                  <select id="formDnsRecordType">
+                    <option value="A">A记录</option>
+                    <option value="AAAA">AAAA记录</option>
+                    <option value="CNAME">CNAME记录</option>
+                    <option value="MX">MX记录</option>
+                    <option value="TXT">TXT记录</option>
+                    <option value="NS">NS记录</option>
+                    <option value="SRV">SRV记录</option>
+                    <option value="PTR">PTR记录</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>记录值</label>
+                  <input type="text" id="formDnsValue" placeholder="IP或域名">
+                </div>
+                <div class="field-item">
+                  <label>主机记录</label>
+                  <input type="text" id="formDnsHost" placeholder="@ 或 www">
+                </div>
+                <div class="field-item">
+                  <label>TTL(秒)</label>
+                  <input type="number" id="formDnsTtl" placeholder="600">
+                </div>
+                <div class="field-item">
+                  <label>优先级</label>
+                  <input type="number" id="formDnsPriority" placeholder="10 (仅MX记录)">
+                </div>
+                <div class="field-item">
+                  <label>解析线路</label>
+                  <select id="formDnsLine">
+                    <option value="default">默认</option>
+                    <option value="telecom">电信</option>
+                    <option value="unicom">联通</option>
+                    <option value="mobile">移动</option>
+                    <option value="overseas">境外</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>状态</label>
+                  <select id="formDnsStatus">
+                    <option value="enabled">启用</option>
+                    <option value="disabled">暂停</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- 对象存储专属字段 (分类9) -->
+            <div id="sec-oss" class="form-section" style="display:none">
+              <div class="section-title" style="color:#06b6d4;border-color:rgba(6,182,212,0.3)">🪣 对象存储配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>存储服务商</label>
+                  <select id="formOssProvider">
+                    <option value="Aliyun">阿里云OSS</option>
+                    <option value="AWS-S3">AWS S3</option>
+                    <option value="Tencent">腾讯云COS</option>
+                    <option value="Huawei">华为云OBS</option>
+                    <option value="Baidu">百度云BOS</option>
+                    <option value="Other">其他</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>Bucket名称</label>
+                  <input type="text" id="formBucketName" placeholder="my-bucket">
+                </div>
+                <div class="field-item">
+                  <label>地域(Region)</label>
+                  <input type="text" id="formOssRegion" placeholder="cn-hangzhou">
+                </div>
+                <div class="field-item">
+                  <label>Endpoint</label>
+                  <input type="text" id="formOssEndpoint" placeholder="oss-cn-hangzhou.aliyuncs.com">
+                </div>
+                <div class="field-item">
+                  <label>存储类型</label>
+                  <select id="formOssStorageType">
+                    <option value="Standard">标准存储</option>
+                    <option value="IA">低频访问</option>
+                    <option value="Archive">归档存储</option>
+                    <option value="ColdArchive">冷归档存储</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>访问权限</label>
+                  <select id="formOssAcl">
+                    <option value="private">私有</option>
+                    <option value="public-read">公共读</option>
+                    <option value="public-read-write">公共读写</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>总容量(TB)</label>
+                  <input type="number" id="formOssCapacity" placeholder="100">
+                </div>
+                <div class="field-item">
+                  <label>已用容量(GB)</label>
+                  <input type="number" id="formOssUsed" placeholder="512">
+                </div>
+                <div class="field-item">
+                  <label>月流量(GB)</label>
+                  <input type="number" id="formOssTraffic" placeholder="1000">
+                </div>
+                <div class="field-item">
+                  <label>CDN加速</label>
+                  <select id="formOssCdnEnabled">
+                    <option value="false">关闭</option>
+                    <option value="true">开启</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>静态网站</label>
+                  <select id="formOssStaticWebsite">
+                    <option value="false">关闭</option>
+                    <option value="true">开启</option>
+                  </select>
+                </div>
+                <div class="field-item" style="grid-column:1/-1">
+                  <label>跨域配置</label>
+                  <textarea id="formOssCors" rows="2" placeholder="AllowedOrigins: *&#10;AllowedMethods: GET, PUT"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div id="sec-storage" class="form-section" style="display:none">
+              <div class="section-title section-storage">💾 存储设备配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>存储类型</label>
+                  <select id="formStorageType">
+                    <option value="">-- 选择 --</option>
+                    <option value="NAS">NAS (网络附加存储)</option>
+                    <option value="SAN">SAN (存储区域网络)</option>
+                    <option value="DAS">DAS (直连存储)</option>
+                    <option value="对象存储">对象存储</option>
+                    <option value="备份存储">备份存储</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>规格型号</label>
+                  <input type="text" id="formModel" placeholder="Dell EMC PowerVault ME5024">
+                </div>
+                <div class="field-item">
+                  <label>厂商</label>
+                  <input type="text" id="formManufacturer" placeholder="Dell EMC / HPE / Huawei">
+                </div>
+                <div class="field-item">
+                  <label>序列号</label>
+                  <input type="text" id="formSerialNumber" placeholder="CN12345678">
+                </div>
+                <div class="field-item">
+                  <label>总容量(TB)</label>
+                  <input type="number" id="formTotalCapacity" placeholder="100">
+                </div>
+                <div class="field-item">
+                  <label>已用容量(TB)</label>
+                  <input type="number" id="formUsedCapacity" placeholder="45">
+                </div>
+                <div class="field-item">
+                  <label>RAID配置</label>
+                  <input type="text" id="formRaidConfig" placeholder="RAID 5 / RAID 10">
+                </div>
+                <div class="field-item">
+                  <label>磁盘类型</label>
+                  <input type="text" id="formDiskType" placeholder="24x3.84TB NVMe">
+                </div>
+                <div class="field-item">
+                  <label>管理IP</label>
+                  <input type="text" id="formManagementIp" placeholder="172.16.2.10">
+                </div>
+                <div class="field-item">
+                  <label>管理地址</label>
+                  <input type="text" id="formManagementUrl" placeholder="https://172.16.2.10">
+                </div>
+                <div class="field-item">
+                  <label>机房位置</label>
+                  <input type="text" id="formIdcLocation" placeholder="华北(北京)-S1">
+                </div>
+                <div class="field-item">
+                  <label>机柜位置</label>
+                  <input type="text" id="formCabinetLocation" placeholder="存储-01">
+                </div>
+              </div>
+            </div>
+            
+            <!-- 安全设备专属字段 (分类15) -->
+            <div id="sec-security" class="form-section" style="display:none">
+              <div class="section-title section-security">🛡️ 安全设备配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>安全设备类型</label>
+                  <select id="formSecurityType">
+                    <option value="">-- 选择 --</option>
+                    <option value="防火墙">防火墙 (Firewall)</option>
+                    <option value="IDS/IPS">入侵检测/防御 (IDS/IPS)</option>
+                    <option value="WAF">Web应用防火墙 (WAF)</option>
+                    <option value="堡垒机">堡垒机</option>
+                    <option value="漏洞扫描">漏洞扫描设备</option>
+                    <option value="日志审计">日志审计系统</option>
+                    <option value="加密机">加密机</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>规格型号</label>
+                  <input type="text" id="formModel" placeholder="Hillstone StoneFirewall">
+                </div>
+                <div class="field-item">
+                  <label>厂商</label>
+                  <input type="text" id="formManufacturer" placeholder="Hillstone / Palo Alto / Fortinet">
+                </div>
+                <div class="field-item">
+                  <label>序列号</label>
+                  <input type="text" id="formSerialNumber" placeholder="CN12345678">
+                </div>
+                <div class="field-item">
+                  <label>吞吐量(Gbps)</label>
+                  <input type="number" id="formThroughput" placeholder="10">
+                </div>
+                <div class="field-item">
+                  <label>管理IP</label>
+                  <input type="text" id="formManagementIp" placeholder="172.16.3.10">
+                </div>
+                <div class="field-item">
+                  <label>管理地址</label>
+                  <input type="text" id="formManagementUrl" placeholder="https://172.16.3.10">
+                </div>
+                <div class="field-item">
+                  <label>机房位置</label>
+                  <input type="text" id="formIdcLocation" placeholder="华北(北京)-F1">
+                </div>
+                <div class="field-item">
+                  <label>机柜位置</label>
+                  <input type="text" id="formCabinetLocation" placeholder="边界-01">
+                </div>
+              </div>
+            </div>
+            
+            <!-- 机房设施专属字段 (分类16) -->
+            <div id="sec-facility" class="form-section" style="display:none">
+              <div class="section-title section-facility">🏢 机房设施配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>设施类型</label>
+                  <select id="formFacilityType">
+                    <option value="">-- 选择 --</option>
+                    <option value="精密空调">精密空调</option>
+                    <option value="UPS">UPS电源</option>
+                    <option value="PDU">PDU配电单元</option>
+                    <option value="发电机">发电机</option>
+                    <option value="动环监控">动环监控系统</option>
+                    <option value="消防">消防系统</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>规格型号</label>
+                  <input type="text" id="formModel" placeholder="Liebert CRV4">
+                </div>
+                <div class="field-item">
+                  <label>厂商</label>
+                  <input type="text" id="formManufacturer" placeholder="Liebert / 艾默生 / 施耐德">
+                </div>
+                <div class="field-item">
+                  <label>序列号</label>
+                  <input type="text" id="formSerialNumber" placeholder="CN12345678">
+                </div>
+                <div class="field-item">
+                  <label>功率(kW)</label>
+                  <input type="number" id="formPowerCapacity" placeholder="30">
+                </div>
+                <div class="field-item">
+                  <label>管理IP</label>
+                  <input type="text" id="formManagementIp" placeholder="172.16.4.10">
+                </div>
+                <div class="field-item">
+                  <label>机房位置</label>
+                  <input type="text" id="formIdcLocation" placeholder="华北(北京)-P1">
+                </div>
+                <div class="field-item">
+                  <label>安装位置</label>
+                  <input type="text" id="formInstallLocation" placeholder="空调-01">
+                </div>
+              </div>
+            </div>
+            
+            <!-- 终端设备专属字段 (分类17) -->
+            <div id="sec-terminal" class="form-section" style="display:none">
+              <div class="section-title section-terminal">🖥️ 终端设备配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>设备类型</label>
+                  <select id="formTerminalType">
+                    <option value="">-- 选择 --</option>
+                    <option value="台式机">台式机</option>
+                    <option value="笔记本">笔记本</option>
+                    <option value="服务器">服务器</option>
+                    <option value="打印机">打印机</option>
+                    <option value="扫描枪">扫描枪</option>
+                    <option value="摄像头">摄像头</option>
+                    <option value="考勤机">考勤机</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>规格型号</label>
+                  <input type="text" id="formModel" placeholder="Dell OptiPlex 7090">
+                </div>
+                <div class="field-item">
+                  <label>厂商</label>
+                  <input type="text" id="formManufacturer" placeholder="Dell / Lenovo / HP">
+                </div>
+                <div class="field-item">
+                  <label>序列号</label>
+                  <input type="text" id="formSerialNumber" placeholder="CN12345678">
+                </div>
+                <div class="field-item">
+                  <label>CPU</label>
+                  <input type="text" id="formCpuModel" placeholder="i7-11700">
+                </div>
+                <div class="field-item">
+                  <label>内存(MB)</label>
+                  <input type="number" id="formMemory" placeholder="16384">
+                </div>
+                <div class="field-item">
+                  <label>硬盘</label>
+                  <input type="text" id="formDiskInfo" placeholder="512GB SSD">
+                </div>
+                <div class="field-item">
+                  <label>MAC地址</label>
+                  <input type="text" id="formMacAddress" placeholder="00:1A:2B:3C:4D:5E">
+                </div>
+                <div class="field-item">
+                  <label>使用人</label>
+                  <input type="text" id="formAssignee" placeholder="张三">
+                </div>
+                <div class="field-item">
+                  <label>部门</label>
+                  <input type="text" id="formDepartment" placeholder="研发部">
+                </div>
+                <div class="field-item">
+                  <label>地点</label>
+                  <input type="text" id="formLocation" placeholder="总部-3F-工位301">
+                </div>
+              </div>
+            </div>
+            
+            <!-- 软件资产专属字段 (分类10-12) -->
+
+            <!-- 数据库专属字段 (分类11) -->
+            <div id="sec-database" class="form-section" style="display:none">
+              <div class="section-title" style="color:#ec4899;border-color:rgba(236,72,153,0.3)">🗄️ 数据库配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>数据库类型</label>
+                  <select id="formDbType">
+                    <option value="">-- 选择 --</option>
+                    <option value="MySQL">MySQL</option>
+                    <option value="PostgreSQL">PostgreSQL</option>
+                    <option value="Oracle">Oracle</option>
+                    <option value="SQL Server">SQL Server</option>
+                    <option value="MongoDB">MongoDB</option>
+                    <option value="Redis">Redis</option>
+                    <option value="Elasticsearch">Elasticsearch</option>
+                    <option value="ClickHouse">ClickHouse</option>
+                    <option value="TiDB">TiDB</option>
+                    <option value="达梦">达梦 DM</option>
+                    <option value="GoldenDB">GoldenDB</option>
+                    <option value="其他">其他</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>版本</label>
+                  <input type="text" id="formDbVersion" placeholder="8.0.32">
+                </div>
+                <div class="field-item">
+                  <label>数据库名称</label>
+                  <input type="text" id="formDbName" placeholder="myapp_db">
+                </div>
+                <div class="field-item">
+                  <label>服务地址</label>
+                  <input type="text" id="formDbHost" placeholder="172.16.1.100">
+                </div>
+                <div class="field-item">
+                  <label>端口</label>
+                  <input type="number" id="formDbPort" placeholder="3306">
+                </div>
+                <div class="field-item">
+                  <label>字符集</label>
+                  <select id="formDbCharset">
+                    <option value="utf8mb4">utf8mb4</option>
+                    <option value="utf8">utf8</option>
+                    <option value="latin1">latin1</option>
+                    <option value="gbk">gbk</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>连接数上限</label>
+                  <input type="number" id="formDbMaxConnections" placeholder="1000">
+                </div>
+                <div class="field-item">
+                  <label>数据量(GB)</label>
+                  <input type="number" id="formDbDataSize" placeholder="500">
+                </div>
+                <div class="field-item">
+                  <label>备份策略</label>
+                  <select id="formDbBackup">
+                    <option value="每日全量">每日全量</option>
+                    <option value="每日增量">每日增量+周全量</option>
+                    <option value="实时备份">实时备份</option>
+                    <option value="无">无</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>高可用</label>
+                  <select id="formDbHa">
+                    <option value="单机">单机</option>
+                    <option value="主从">主从复制</option>
+                    <option value="双主">双主</option>
+                    <option value="集群">集群</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- 中间件专属字段 (分类12) -->
+            <div id="sec-middleware" class="form-section" style="display:none">
+              <div class="section-title" style="color:#f59e0b;border-color:rgba(245,158,11,0.3)">⚙️ 中间件配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>中间件类型</label>
+                  <select id="formMiddlewareType">
+                    <option value="">-- 选择 --</option>
+                    <option value="Nginx">Nginx</option>
+                    <option value="Apache">Apache</option>
+                    <option value="Tomcat">Tomcat</option>
+                    <option value="Kafka">Kafka</option>
+                    <option value="RocketMQ">RocketMQ</option>
+                    <option value="RabbitMQ">RabbitMQ</option>
+                    <option value="Zookeeper">Zookeeper</option>
+                    <option value="Consul">Consul</option>
+                    <option value="MinIO">MinIO</option>
+                    <option value="其他">其他</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>版本</label>
+                  <input type="text" id="formMiddlewareVersion" placeholder="1.20.1">
+                </div>
+                <div class="field-item">
+                  <label>服务名称</label>
+                  <input type="text" id="formMiddlewareName" placeholder="nginx-ingress">
+                </div>
+                <div class="field-item">
+                  <label>服务地址</label>
+                  <input type="text" id="formMiddlewareHost" placeholder="172.16.1.101">
+                </div>
+                <div class="field-item">
+                  <label>端口</label>
+                  <input type="number" id="formMiddlewarePort" placeholder="8080">
+                </div>
+                <div class="field-item">
+                  <label>集群节点数</label>
+                  <input type="number" id="formMiddlewareNodes" placeholder="3">
+                </div>
+                <div class="field-item">
+                  <label>部署方式</label>
+                  <select id="formMiddlewareDeploy">
+                    <option value="物理机">物理机</option>
+                    <option value="虚拟机">虚拟机</option>
+                    <option value="容器">容器</option>
+                    <option value="K8s">Kubernetes</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+
+            <!-- 域名专属字段 (分类13) -->
+            <div id="sec-domain" class="form-section" style="display:none">
+              <div class="section-title" style="color:#3b82f6;border-color:rgba(59,130,246,0.3)">🌐 域名配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>域名</label>
+                  <input type="text" id="formDomainName" placeholder="example.com">
+                </div>
+                <div class="field-item">
+                  <label>域名类型</label>
+                  <select id="formDomainType">
+                    <option value="主域名">主域名</option>
+                    <option value="子域名">子域名</option>
+                    <option value="测试域名">测试域名</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>注册商</label>
+                  <select id="formDomainRegistrar">
+                    <option value="阿里云">阿里云万网</option>
+                    <option value="腾讯云">腾讯云</option>
+                    <option value="AWS">AWS Route53</option>
+                    <option value="GoDaddy">GoDaddy</option>
+                    <option value="Namecheap">Namecheap</option>
+                    <option value="其他">其他</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>注册日期</label>
+                  <input type="date" id="formDomainRegDate">
+                </div>
+                <div class="field-item">
+                  <label>到期日期</label>
+                  <input type="date" id="formDomainExpiryDate">
+                </div>
+                <div class="field-item">
+                  <label>续费状态</label>
+                  <select id="formDomainRenewStatus">
+                    <option value="正常">正常</option>
+                    <option value="待续费">待续费</option>
+                    <option value="已过期">已过期</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>DNS服务商</label>
+                  <input type="text" id="formDomainDnsProvider" placeholder="阿里云DNS">
+                </div>
+                <div class="field-item">
+                  <label>备案号</label>
+                  <input type="text" id="formDomainIcp" placeholder="京ICP备XXXXXXXX号">
+                </div>
+                <div class="field-item" style="grid-column:1/-1">
+                  <label>域名解析</label>
+                  <textarea id="formDomainRecords" rows="3" placeholder="www A 192.168.1.10&#10;@ A 192.168.1.11&#10;mail MX 10 mail.example.com"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- SSL证书专属字段 (分类14) -->
+            <div id="sec-cert" class="form-section" style="display:none">
+              <div class="section-title" style="color:#22c55e;border-color:rgba(34,197,94,0.3)">🔐 SSL证书配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>证书域名</label>
+                  <input type="text" id="formCertDomain" placeholder="*.example.com">
+                </div>
+                <div class="field-item">
+                  <label>证书类型</label>
+                  <select id="formCertType">
+                    <option value="DV">DV (域名验证)</option>
+                    <option value="OV">OV (企业验证)</option>
+                    <option value="EV">EV (扩展验证)</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>证书品牌</label>
+                  <select id="formCertBrand">
+                    <option value="Let's Encrypt">Let's Encrypt (免费)</option>
+                    <option value="DigiCert">DigiCert</option>
+                    <option value="GeoTrust">GeoTrust</option>
+                    <option value="阿里云">阿里云证书</option>
+                    <option value="腾讯云">腾讯云证书</option>
+                    <option value="其他">其他</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>颁发日期</label>
+                  <input type="date" id="formCertIssueDate">
+                </div>
+                <div class="field-item">
+                  <label>到期日期</label>
+                  <input type="date" id="formCertExpireDate">
+                </div>
+                <div class="field-item">
+                  <label>续费状态</label>
+                  <select id="formCertRenewStatus">
+                    <option value="正常">正常</option>
+                    <option value="30天内到期">30天内到期</option>
+                    <option value="已过期">已过期</option>
+                    <option value="自动续期">自动续期</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>证书文件</label>
+                  <input type="text" id="formCertFile" placeholder="cert.pem">
+                </div>
+                <div class="field-item">
+                  <label>私钥文件</label>
+                  <input type="text" id="formCertKeyFile" placeholder="private.key">
+                </div>
+                <div class="field-item">
+                  <label>绑定的域名</label>
+                  <textarea id="formCertDomains" rows="2" placeholder="example.com&#10;www.example.com"></textarea>
+                </div>
+                <div class="field-item">
+                  <label>绑定的服务</label>
+                  <input type="text" id="formCertService" placeholder="Nginx / ALB / CDN">
+                </div>
+              </div>
+            </div>
+
+            <div id="sec-software" class="form-section" style="display:none">
+              <div class="section-title section-software">📀 软件资产配置</div>
+              <div class="field-grid">
+                <div class="field-item">
+                  <label>软件类型</label>
+                  <select id="formSoftwareType">
+                    <option value="">-- 选择 --</option>
+                    <option value="操作系统">操作系统</option>
+                    <option value="数据库">数据库</option>
+                    <option value="中间件">中间件</option>
+                    <option value="办公软件">办公软件</option>
+                    <option value="开发工具">开发工具</option>
+                    <option value="安全软件">安全软件</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>软件名称</label>
+                  <input type="text" id="formSoftwareName" placeholder="MySQL / Redis / Nginx">
+                </div>
+                <div class="field-item">
+                  <label>版本</label>
+                  <input type="text" id="formSoftwareVersion" placeholder="8.0.32">
+                </div>
+                <div class="field-item">
+                  <label>许可类型</label>
+                  <select id="formLicenseType">
+                    <option value="">-- 选择 --</option>
+                    <option value="永久授权">永久授权</option>
+                    <option value="订阅">订阅</option>
+                    <option value="免费开源">免费开源</option>
+                    <option value="按CPU">按CPU核数</option>
+                    <option value="按用户">按用户数</option>
+                  </select>
+                </div>
+                <div class="field-item">
+                  <label>许可数量</label>
+                  <input type="number" id="formLicenseCount" placeholder="10">
+                </div>
+                <div class="field-item">
+                  <label>已使用数量</label>
+                  <input type="number" id="formUsedCount" placeholder="8">
+                </div>
+                <div class="field-item">
+                  <label>服务到期</label>
+                  <input type="date" id="formExpiryDate">
+                </div>
+              </div>
+            </div>
+            
+            <!-- 公共信息 (所有分类) -->
+            <div class="section-title section-common">📋 财务 & 人员信息</div>
+            <div class="field-grid">
+              <div class="field-item">
+                <label>购买日期</label>
+                <input type="date" id="formPurchaseDate">
+              </div>
+              <div class="field-item">
+                <label>保修到期</label>
+                <input type="date" id="formWarrantyExpiry">
+              </div>
+              <div class="field-item">
+                <label>购买价格(元)</label>
+                <input type="number" id="formPurchasePrice" placeholder="0">
+              </div>
+              <div class="field-item">
+                <label>供应商</label>
+                <input type="text" id="formSupplier" placeholder="供应商名称">
+              </div>
+              <div class="field-item">
+                <label>供应商联系方式</label>
+                <input type="text" id="formSupplierContact" placeholder="电话/邮箱">
+              </div>
+              <div class="field-item">
+                <label>负责人</label>
+                <input type="text" id="formAssignee" placeholder="负责人姓名">
+              </div>
+              <div class="field-item">
+                <label>负责人联系方式</label>
+                <input type="text" id="formAssigneeContact" placeholder="电话/邮箱">
+              </div>
+            </div>
+            <div class="field-item" style="grid-column:1/-1">
+              <label>备注</label>
+              <textarea id="formRemarks" rows="3" placeholder="其他补充信息..."></textarea>
+            </div>
+          </form>
+        </div>
+        <div style="padding:16px 24px;border-top:1px solid var(--border-color);display:flex;justify-content:flex-end;gap:12px">
+          <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+          <button class="btn btn-primary" onclick="document.getElementById('assetForm').requestSubmit()">保存</button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Status Bar -->
+    <div class="statusbar">
+      <div class="statusbar-item">
+        <span class="statusbar-dot online"></span>
+        <span>244 台主机在线</span>
+      </div>
+      <div class="statusbar-item">
+        <span class="statusbar-dot warning"></span>
+        <span>4 台主机告警</span>
+      </div>
+      <div class="statusbar-item">
+        <span class="statusbar-dot error"></span>
+        <span>0 台主机故障</span>
+      </div>
+      <div class="statusbar-item" style="margin-left:auto">
+        <span>最后更新: </span>
+        <span id="lastUpdateTime">--</span>
+      </div>
+    </div>
+  </div>
+  
+  <script>
+    // ============================================
+    // DATA MOCK
+    // ============================================
+    const servers = [
+      { name: 'web-prod-01', ip: '192.168.1.10', status: 'online', cpu: 45, mem: 62, disk: 38, os: 'CentOS 7.9', region: '华北' },
+      { name: 'web-prod-02', ip: '192.168.1.11', status: 'online', cpu: 38, mem: 55, disk: 42, os: 'CentOS 7.9', region: '华北' },
+      { name: 'web-prod-03', ip: '192.168.1.12', status: 'warning', cpu: 78, mem: 85, disk: 67, os: 'Ubuntu 22.04', region: '华北' },
+      { name: 'api-prod-01', ip: '192.168.1.20', status: 'online', cpu: 32, mem: 48, disk: 29, os: 'Ubuntu 22.04', region: '华东' },
+      { name: 'api-prod-02', ip: '192.168.1.21', status: 'online', cpu: 41, mem: 52, disk: 35, os: 'Ubuntu 22.04', region: '华东' },
+      { name: 'db-master-01', ip: '192.168.1.30', status: 'online', cpu: 55, mem: 72, disk: 81, os: 'Debian 11', region: '华南' },
+      { name: 'db-slave-01', ip: '192.168.1.31', status: 'online', cpu: 28, mem: 45, disk: 62, os: 'Debian 11', region: '华南' },
+      { name: 'cache-prod-01', ip: '192.168.1.40', status: 'online', cpu: 22, mem: 88, disk: 15, os: 'CentOS 7.9', region: '华南' },
+      { name: 'cache-prod-02', ip: '192.168.1.41', status: 'offline', cpu: 0, mem: 0, disk: 0, os: 'CentOS 7.9', region: '华南' },
+      { name: 'job-prod-01', ip: '192.168.1.50', status: 'online', cpu: 18, mem: 35, disk: 22, os: 'Ubuntu 22.04', region: '华北' },
+    ];
+    
+    const alerts = [
+      { time: '11:38:42', level: 'critical', title: 'CPU使用率超过90%', host: 'web-prod-03', status: '触发中' },
+      { time: '11:35:18', level: 'warning', title: '内存使用率超过80%', host: 'cache-prod-01', status: '触发中' },
+      { time: '11:30:05', level: 'warning', title: '磁盘空间不足', host: 'db-master-01', status: '已确认' },
+      { time: '11:25:33', level: 'info', title: '系统重启完成', host: 'api-prod-01', status: '已恢复' },
+      { time: '11:20:11', level: 'critical', title: '服务不可用', host: 'cache-prod-02', status: '触发中' },
+    ];
+    
+    const jobs = [
+      { name: '批量重启服务', type: 'shell', execCount: 156, lastExec: '2026-04-03 10:30', icon: 'terminal' },
+      { name: '日志清理剧本', type: 'ansible', execCount: 89, lastExec: '2026-04-03 09:15', icon: 'file' },
+      { name: '证书更新任务', type: 'shell', execCount: 34, lastExec: '2026-04-02 23:00', icon: 'shield' },
+      { name: '配置同步剧本', type: 'ansible', execCount: 267, lastExec: '2026-04-03 11:00', icon: 'sync' },
+    ];
+    
+    const logs = [
+      { time: '11:40:15', level: 'error', content: 'Connection timeout to database at 192.168.1.30:3306', source: 'order-service' },
+      { time: '11:39:58', level: 'warn', content: 'Memory usage exceeded threshold: 85% on cache-prod-01', source: 'monitor-agent' },
+      { time: '11:38:22', level: 'info', content: 'User login successful: user_id=admin, ip=10.0.0.1', source: 'auth-service' },
+      { time: '11:37:45', level: 'debug', content: 'Cache hit rate: 94.5%, miss count: 1,247', source: 'cache-prod-01' },
+      { time: '11:36:30', level: 'error', content: 'SSL handshake failed with client 192.168.1.100', source: 'gateway-service' },
+      { time: '11:35:12', level: 'warn', content: 'Slow query detected: SELECT * FROM orders WHERE... (2.3s)', source: 'db-master-01' },
+      { time: '11:34:08', level: 'info', content: 'Deployment completed: user-service v2.3.1', source: 'cicd-runner' },
+      { time: '11:32:55', level: 'debug', content: 'GC completed: reclaimed 256MB, pause=45ms', source: 'jvm-monitor' },
+    ];
+    
+    const assets = [
+      { id: 'AST-2024-001', name: 'Dell PowerEdge R740', model: '2xXeon Gold 6248/256GB', region: '华北(北京)', status: '在线', date: '2024-03-15' },
+      { id: 'AST-2024-002', name: 'Dell PowerEdge R740', model: '2xXeon Gold 6248/256GB', region: '华北(北京)', status: '在线', date: '2024-03-15' },
+      { id: 'AST-2024-003', name: 'Huawei FusionServer 2288H', model: '2xXeon Silver 4214/128GB', region: '华东(上海)', status: '在线', date: '2024-05-20' },
+      { id: 'AST-2023-015', name: 'Inspur NF5280M5', model: '2xXeon Gold 6230/256GB', region: '华南(广州)', status: '维护中', date: '2023-11-08' },
+      { id: 'AST-2024-007', name: 'HP ProLiant DL380 Gen10', model: '2xXeon Platinum 8280/512GB', region: '华北(北京)', status: '在线', date: '2024-06-30' },
+    ];
+    
+    // ============================================
+    // CHART DRAWING
+    // ============================================
+    function drawLineChart(svgId, data, color, fillColor) {
+      const svg = document.getElementById(svgId);
+      if (!svg) return;
+      const width = svg.viewBox.baseVal.width;
+      const height = svg.viewBox.baseVal.height;
+      const padding = 2;
+      const max = Math.max(...data, 100);
+      const points = data.map((v, i) => {
+        const x = padding + (i / (data.length - 1)) * (width - padding * 2);
+        const y = height - padding - (v / max) * (height - padding * 2);
+        return `${x},${y}`;
+      }).join(' ');
+      
+      const areaPoints = `${padding},${height - padding} ${points} ${width - padding},${height - padding}`;
+      
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="grad-${svgId}" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" style="stop-color:${fillColor};stop-opacity:0.4"/>
+            <stop offset="100%" style="stop-color:${fillColor};stop-opacity:0"/>
+          </linearGradient>
+        </defs>
+        <polygon points="${areaPoints}" fill="url(#grad-${svgId})"/>
+        <polyline points="${points}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        ${data.map((v, i) => {
+          const x = padding + (i / (data.length - 1)) * (width - padding * 2);
+          const y = height - padding - (v / max) * (height - padding * 2);
+          return `<circle cx="${x}" cy="${y}" r="3" fill="${color}"/>`;
+        }).join('')}
+      `;
+    }
+    
+    function generateChartData(base, variance, len = 20) {
+      const data = [];
+      let current = base;
+      for (let i = 0; i < len; i++) {
+        current = Math.max(10, Math.min(95, current + (Math.random() - 0.5) * variance));
+        data.push(Math.round(current));
+      }
+      return data;
+    }
+    
+    // ============================================
+    // RENDER FUNCTIONS
+    // ============================================
+    function renderServerTable() {
+      const container = document.getElementById('serverTable');
+      container.innerHTML = servers.map(s => {
+        const cpuClass = s.cpu > 80 ? 'high' : s.cpu > 60 ? 'mid' : 'low';
+        const memClass = s.mem > 80 ? 'high' : s.mem > 60 ? 'mid' : 'low';
+        const diskClass = s.disk > 80 ? 'high' : s.disk > 60 ? 'mid' : 'low';
+        return `
+          <div class="table-row">
+            <span>${s.name}</span>
+            <span style="font-family:var(--font-mono);color:var(--text-secondary)">${s.ip}</span>
+            <span><span class="status-badge ${s.status}"><span class="dot"></span>${s.status === 'online' ? '在线' : s.status === 'offline' ? '离线' : '告警'}</span></span>
+            <span><div class="progress-bar"><div class="fill ${cpuClass}" style="width:${s.cpu}%"></div></div><span style="font-size:11px;margin-top:2px;display:block">${s.cpu}%</span></span>
+            <span><div class="progress-bar"><div class="fill ${memClass}" style="width:${s.mem}%"></div></div><span style="font-size:11px;margin-top:2px;display:block">${s.mem}%</span></span>
+            <span><div class="progress-bar"><div class="fill ${diskClass}" style="width:${s.disk}%"></div></div><span style="font-size:11px;margin-top:2px;display:block">${s.disk}%</span></span>
+            <span class="action-btns">
+              <button class="action-btn" title="详情"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+              <button class="action-btn" title="终端"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg></button>
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+    
+    function renderAlertList() {
+      const container = document.getElementById('alertList');
+      container.innerHTML = alerts.map(a => `
+        <div class="alert-item">
+          <span class="alert-level ${a.level}"></span>
+          <div class="alert-content">
+            <div class="alert-title">${a.title}</div>
+            <div class="alert-meta">${a.host}</div>
+          </div>
+          <span class="alert-time">${a.time}</span>
+        </div>
+      `).join('');
+    }
+    
+    function renderAlertTable() {
+      const container = document.getElementById('alertTable');
+      container.innerHTML = alerts.map(a => `
+        <div class="table-row">
+          <span style="font-family:var(--font-mono);color:var(--text-muted)">${a.time}</span>
+          <span><span class="log-level-tag ${a.level}">${a.level.toUpperCase()}</span></span>
+          <span>${a.title}</span>
+          <span style="color:var(--text-secondary)">${a.host}</span>
+          <span><span class="status-badge ${a.status === '触发中' ? 'warning' : a.status === '已恢复' ? 'online' : ''}">${a.status}</span></span>
+        </div>
+      `).join('');
+    }
+    
+    function renderJobList() {
+      const container = document.getElementById('jobList');
+      container.innerHTML = jobs.map(j => `
+        <div class="job-card">
+          <div class="job-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+          </div>
+          <div class="job-info">
+            <div class="job-name">${j.name}</div>
+            <div class="job-meta">
+              <span>类型: ${j.type}</span>
+              <span>执行 ${j.execCount} 次</span>
+              <span>最后: ${j.lastExec}</span>
+            </div>
+          </div>
+          <div class="job-actions">
+            <button class="btn btn-secondary">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+              立即执行
+            </button>
+            <button class="btn btn-secondary">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              定时
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+    
+    function renderLogList() {
+      const container = document.getElementById('logList');
+      container.innerHTML = logs.map(l => `
+        <div class="log-item">
+          <span class="log-time">${l.time}</span>
+          <span class="log-level-tag ${l.level}">${l.level.toUpperCase()}</span>
+          <span class="log-content">${l.content}</span>
+          <span class="log-source">${l.source}</span>
+        </div>
+      `).join('');
+    }
+    
+    // ============================================
+    // ASSET API
+    // ============================================
+    const API_BASE = 'http://localhost:3000/api';
+    let assetCurrentPage = 1;
+    let assetTotalPages = 1;
+    let assetCategories = [];
+    let assetStatuses = [];
+    
+    async function loadMeta() {
+      try {
+        const [catRes, statRes] = await Promise.all([
+          fetch(`${API_BASE}/assets/meta/categories`),
+          fetch(`${API_BASE}/assets/meta/statuses`)
+        ]);
+        const catData = await catRes.json();
+        const statData = await statRes.json();
+        assetCategories = catData.data || [];
+        assetStatuses = statData.data || [];
+        
+        // Populate filter dropdowns
+        const catSelect = document.getElementById('filterCategory');
+        const formCatSelect = document.getElementById('formCategory');
+        assetCategories.forEach(c => {
+          catSelect.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+          formCatSelect.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+        });
+        
+        const statSelect = document.getElementById('filterStatus');
+        const formStatSelect = document.getElementById('formStatus');
+        assetStatuses.forEach(s => {
+          statSelect.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+          formStatSelect.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+        });
+      } catch (err) {
+        console.error('Failed to load meta:', err);
+      }
+    }
+    
+    async function loadStats() {
+      try {
+        const res = await fetch(`${API_BASE}/assets/meta/stats`);
+        const data = await res.json();
+        if (data.success) {
+          const s = data.data;
+          document.getElementById('statTotal').textContent = s.total;
+          document.getElementById('statValue').textContent = s.totalValue > 0 ? `¥${(s.totalValue/10000).toFixed(1)}万` : '-';
+          const online = s.byStatus.find(x => x.name === '在线');
+          document.getElementById('statOnline').textContent = online ? online.count : 0;
+          document.getElementById('statExpiring').textContent = s.expiringWarranty;
+          document.getElementById('statWithIp').textContent = s.withIp + '/' + s.total;
+        }
+      } catch (err) {
+        console.error('Failed to load stats:', err);
+      }
+    }
+    
+    // Category Group Definitions
+    const categoryGroups = {
+      'compute': {
+        name: '🖥️ 计算资源',
+        categories: [
+          { id: 1, name: '物理服务器' },
+          { id: 2, name: '云服务器' },
+          { id: 3, name: '虚拟机' },
+          { id: 5, name: '负载均衡' }
+        ]
+      },
+      'network': {
+        name: '🌐 网络CDN',
+        categories: [
+          { id: 4, name: '网络设备' },
+          { id: 6, name: 'CDN' },
+          { id: 7, name: 'DNS' },
+          { id: 9, name: '对象存储' }
+        ]
+      },
+      'software': {
+        name: '⚙️ 软件服务',
+        categories: [
+          { id: 10, name: '操作系统' },
+          { id: 11, name: '数据库' },
+          { id: 12, name: '中间件' },
+          { id: 14, name: 'SSL证书' }
+        ]
+      },
+      'facility': {
+        name: '🏢 硬件设施',
+        categories: [
+          { id: 8, name: '存储设备' },
+          { id: 13, name: '域名' },
+          { id: 15, name: '安全设备' },
+          { id: 16, name: '机房设施' },
+          { id: 17, name: '终端设备' }
+        ]
+      }
+    };
+    
+    let currentGroup = 'all';
+    let currentCategory = '';
+    
+    function selectCategoryGroup(group) {
+      currentGroup = group;
+      currentCategory = '';
+      
+      // Update group tab styles
+      document.querySelectorAll('.category-group-tab').forEach(tab => {
+        if (tab.dataset.group === group) {
+          tab.style.background = 'var(--primary)';
+          tab.style.color = 'white';
+          tab.style.border = 'none';
+        } else {
+          tab.style.background = 'var(--bg-secondary)';
+          tab.style.color = 'var(--text-primary)';
+          tab.style.border = '1px solid var(--border-color)';
+        }
+      });
+      
+      const pillsContainer = document.getElementById('categoryPillsContainer');
+      const pillsDiv = document.getElementById('categoryPills');
+      const filterCategory = document.getElementById('filterCategory');
+      
+      if (group === 'all') {
+        // Show all categories in dropdown
+        pillsContainer.style.display = 'none';
+        filterCategory.style.display = 'block';
+        filterCategory.innerHTML = '<option value="">全部分类</option>';
+        assetCategories.forEach(c => {
+          filterCategory.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+        });
+        filterCategory.value = '';
+      } else {
+        // Show category pills
+        pillsContainer.style.display = 'flex';
+        filterCategory.style.display = 'none';
+        
+        const groupData = categoryGroups[group];
+        pillsDiv.innerHTML = `
+          <button onclick="selectCategory('')" style="height:30px;padding:0 12px;background:${currentCategory === '' ? 'var(--primary)' : 'var(--bg-primary)'};color:${currentCategory === '' ? 'white' : 'var(--text-primary)'};border:1px solid ${currentCategory === '' ? 'var(--primary)' : 'var(--border-color)'};border-radius:15px;cursor:pointer;font-size:12px">全部</button>
+        `;
+        groupData.categories.forEach(cat => {
+          pillsDiv.innerHTML += `
+            <button onclick="selectCategory('${cat.id}')" style="height:30px;padding:0 12px;background:${currentCategory === String(cat.id) ? 'var(--primary)' : 'var(--bg-primary)'};color:${currentCategory === String(cat.id) ? 'white' : 'var(--text-primary)'};border:1px solid ${currentCategory === String(cat.id) ? 'var(--primary)' : 'var(--border-color)'};border-radius:15px;cursor:pointer;font-size:12px">${cat.name}</button>
+          `;
+        });
+      }
+      
+      loadAssets(1);
+    }
+    
+    function selectCategory(catId) {
+      currentCategory = catId;
+      document.getElementById('filterCategory').value = catId;
+      
+      // Update pill styles
+      const pillsContainer = document.getElementById('categoryPillsContainer');
+      const buttons = pillsContainer.querySelectorAll('button');
+      buttons.forEach(btn => {
+        const isAll = btn.textContent === '全部';
+        const isSelected = (catId === '' && isAll) || (catId !== '' && btn.textContent.includes(categoryGroups[currentGroup].categories.find(c => String(c.id) === catId)?.name || ''));
+        
+        if (isAll && catId === '') {
+          btn.style.background = 'var(--primary)';
+          btn.style.color = 'white';
+          btn.style.border = 'none';
+        } else if (btn.textContent === categoryGroups[currentGroup].categories.find(c => String(c.id) === catId)?.name) {
+          btn.style.background = 'var(--primary)';
+          btn.style.color = 'white';
+          btn.style.border = 'none';
+        } else {
+          btn.style.background = 'var(--bg-primary)';
+          btn.style.color = 'var(--text-primary)';
+          btn.style.border = '1px solid var(--border-color)';
+        }
+      });
+      
+      loadAssets(1);
+    }
+    
+    async function loadAssets(page = 1) {
+      const container = document.getElementById('assetTable');
+      container.innerHTML = '<div style="padding:60px;text-align:center;color:var(--text-muted)">加载中...</div>';
+      
+      try {
+        const keyword = document.getElementById('assetSearchInput').value;
+        // Use currentCategory if set (via pills), otherwise use dropdown
+        const category = currentCategory || document.getElementById('filterCategory').value;
+        const status = document.getElementById('filterStatus').value;
+        
+        const params = new URLSearchParams({
+          page,
+          pageSize: 10,
+          sortField: 'created_at',
+          sortOrder: 'DESC'
+        });
+        if (keyword) params.append('keyword', keyword);
+        if (category) params.append('category', category);
+        if (status) params.append('status', status);
+        
+        const res = await fetch(`${API_BASE}/assets?${params}`);
+        const data = await res.json();
+        
+        if (data.success) {
+          assetCurrentPage = data.pagination.page;
+          assetTotalPages = data.pagination.totalPages;
+          updateAssetTableHeader(data.data);
+          renderAssetTable(data.data);
+          renderPagination(data.pagination);
+        } else {
+          container.innerHTML = `<div style="padding:40px;text-align:center;color:var(--danger)">加载失败: ${data.error}</div>`;
+        }
+      } catch (err) {
+        container.innerHTML = `<div style="padding:40px;text-align:center;color:var(--danger)">请求失败: ${err.message}<br><span style="font-size:12px">请确保后端服务运行在 http://localhost:3000</span></div>`;
+      }
+    }
+    
+    function updateAssetTableHeader(assets) {
+      const header = document.getElementById('assetTableHeader');
+      const hasCloud = assets && assets.some(a => a.cloud_provider);
+      if (hasCloud) {
+        header.style.gridTemplateColumns = 'repeat(9, 1fr)';
+        header.innerHTML = `
+          <span>资产编号</span>
+          <span>实例名称</span>
+          <span>规格</span>
+          <span>CPU</span>
+          <span>内存</span>
+          <span>地域/可用区</span>
+          <span>IP</span>
+          <span>状态</span>
+          <span>计费</span>
+          <span>操作</span>`;
+      } else {
+        header.style.gridTemplateColumns = 'repeat(9, 1fr)';
+        header.innerHTML = `
+          <span>资产编号</span>
+          <span>资产名称</span>
+          <span>分类</span>
+          <span>购买日期</span>
+          <span>保修到期</span>
+          <span>购买价格</span>
+          <span>供应商</span>
+          <span>状态</span>
+          <span>操作</span>`;
+      }
+    }
+    
+    function renderAssetTable(assets) {
+      const container = document.getElementById('assetTable');
+      if (!assets || assets.length === 0) {
+        container.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-muted)">暂无数据</div>';
+        return;
+      }
+      
+      // Environment tag colors
+      const envColors = {
+        'production': { bg: 'rgba(34,197,94,0.15)', color: '#22c55e' },
+        'staging': { bg: 'rgba(245,158,11,0.15)', color: '#f59e0b' },
+        'development': { bg: 'rgba(59,130,246,0.15)', color: '#3b82f6' },
+        'office': { bg: 'rgba(148,163,184,0.15)', color: '#94a3b8' }
+      };
+      
+      // Role tag colors
+      const roleColors = {
+        'web': { bg: 'rgba(59,130,246,0.15)', color: '#3b82f6' },
+        'api': { bg: 'rgba(139,92,246,0.15)', color: '#8b5cf6' },
+        'database': { bg: 'rgba(236,72,153,0.15)', color: '#ec4899' },
+        'cache': { bg: 'rgba(6,182,212,0.15)', color: '#06b6d4' },
+        'storage': { bg: 'rgba(249,115,22,0.15)', color: '#f97316' },
+        'k8s-node': { bg: 'rgba(34,197,94,0.15)', color: '#22c55e' },
+        'ci-cd': { bg: 'rgba(168,85,247,0.15)', color: '#a855f7' },
+        'git': { bg: 'rgba(251,146,60,0.15)', color: '#fb923c' },
+        'monitor': { bg: 'rgba(244,63,94,0.15)', color: '#f43f5e' }
+      };
+      
+      container.innerHTML = assets.map(a => {
+        const purchaseDate = a.purchase_date ? new Date(a.purchase_date).toLocaleDateString('zh-CN') : '-';
+        const warrantyExpiry = a.warranty_expiry ? new Date(a.warranty_expiry).toLocaleDateString('zh-CN') : '-';
+        const price = a.purchase_price ? '¥' + a.purchase_price.toLocaleString() : '-';
+        
+        return `
+        <div class="table-row" >
+          <span style="font-family:var(--font-mono);color:var(--primary);font-size:12px;cursor:pointer;text-decoration:underline" onclick="openDetailModal(${a.id})" title="点击查看详情">${a.asset_code}</span>
+          <span style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${a.name}">${a.name}</span>
+          <span style="font-size:12px;color:var(--text-secondary)">${a.category_name || '-'}</span>
+          <span style="font-size:12px;color:var(--text-secondary)">${purchaseDate}</span>
+          <span style="font-size:12px;color:var(--text-secondary)">${warrantyExpiry}</span>
+          <span style="font-size:12px;font-family:var(--font-mono)">${price}</span>
+          <span style="font-size:12px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${a.supplier || ''}">${a.supplier || '-'}</span>
+          <span><span class="status-badge" style="background:${a.status_color ? a.status_color + '20' : ''};color:${a.status_color || ''}">${a.status_name || '-'}</span></span>
+          <span class="action-btns">
+            <button class="action-btn" title="编辑" onclick="openEditModal(${a.id})">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </button>
+            <button class="action-btn" title="删除" onclick="deleteAsset(${a.id}, '${a.asset_code}')" style="color:var(--danger)">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+            </button>
+          </span>
+        </div>`;
+      }).join('');
+    }
+    
+    function renderPagination(pagination) {
+      const { page, totalPages, total } = pagination;
+      document.getElementById('pageInfo').textContent = `第 ${page} / ${totalPages} 页，共 ${total} 条`;
+      document.getElementById('prevPageBtn').disabled = page <= 1;
+      document.getElementById('nextPageBtn').disabled = page >= totalPages;
+    }
+    
+    function changePage(delta) {
+      const newPage = assetCurrentPage + delta;
+      if (newPage >= 1 && newPage <= assetTotalPages) {
+        loadAssets(newPage);
+      }
+    }
+    
+    function handleAssetSearch(event) {
+      if (event.key === 'Enter') {
+        loadAssets(1);
+      }
+    }
+    
+    function toggleFormSections(categoryId) {
+      // Hide all form sections first
+      const sections = [
+        'sec-physical', 'sec-virtual', 'sec-network', 'sec-lb',
+        'sec-cloud', 'sec-cdn', 'sec-dns', 'sec-oss',
+        'sec-storage', 'sec-security', 'sec-facility',
+        'sec-terminal', 'sec-software',
+        'sec-database', 'sec-middleware', 'sec-domain', 'sec-cert'
+      ];
+      sections.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+      
+      // Map category to section
+      const categoryMap = {
+        1: 'sec-physical',    // 物理服务器
+        2: 'sec-cloud',       // 云服务器
+        3: 'sec-virtual',     // 虚拟机
+        4: 'sec-network',     // 网络设备
+        5: 'sec-lb',          // 负载均衡
+        6: 'sec-cdn',         // CDN
+        7: 'sec-dns',         // DNS
+        8: 'sec-storage',     // 存储设备
+        9: 'sec-oss',         // 对象存储
+        10: 'sec-software',   // 操作系统
+        11: 'sec-database',  // 数据库
+        12: 'sec-middleware', // 中间件
+        13: 'sec-domain',     // 域名
+        14: 'sec-cert',       // SSL证书
+        15: 'sec-security',   // 安全设备
+        16: 'sec-facility',   // 机房设施
+        17: 'sec-terminal'    // 终端设备
+      };
+      
+      const sectionId = categoryMap[parseInt(categoryId)];
+      if (sectionId) {
+        const section = document.getElementById(sectionId);
+        if (section) section.style.display = 'block';
+      }
+    }
+    
+    function openCreateModal() {
+      document.getElementById('modalTitle').textContent = '新增资产';
+      document.getElementById('assetForm').reset();
+      document.getElementById('formId').value = '';
+      document.getElementById('assetModal').style.display = 'flex';
+      
+      // Show physical section by default (category 1)
+      toggleFormSections(1);
+      
+      // Make asset_code editable for new assets
+      document.getElementById('formAssetCode').readOnly = false;
+    }
+    
+    async function openEditModal(id) {
+      try {
+        const res = await fetch(`${API_BASE}/assets/${id}`);
+        const data = await res.json();
+        if (data.success) {
+          const a = data.data;
+          document.getElementById('modalTitle').textContent = '编辑资产';
+          document.getElementById('formId').value = a.id;
+          document.getElementById('formAssetCode').value = a.asset_code || '';
+          document.getElementById('formAssetCode').readOnly = true;
+          document.getElementById('formName').value = a.name || '';
+          document.getElementById('formCategory').value = a.category_id || 1;
+          document.getElementById('formStatus').value = a.status_id || 1;
+          
+          // Switch to the appropriate form section
+          toggleFormSections(a.category_id);
+          
+          // Common fields
+          document.getElementById('formHostname').value = a.hostname || '';
+          document.getElementById('formPrimaryIp').value = a.primary_ip || '';
+          document.getElementById('formServerRole').value = a.server_role || '';
+          document.getElementById('formEnvironment').value = a.environment || '';
+          
+          // Physical server fields (category 1, 4, 8, 15, 16, 17)
+          document.getElementById('formModel').value = a.model || '';
+          document.getElementById('formManufacturer').value = a.manufacturer || '';
+          document.getElementById('formSerialNumber').value = a.serial_number || '';
+          document.getElementById('formCpuModel').value = a.cpu_model || '';
+          document.getElementById('formCpu').value = a.cpu || '';
+          document.getElementById('formMemory').value = a.memory || '';
+          document.getElementById('formDiskInfo').value = a.disk_info || '';
+          document.getElementById('formGpuInfo').value = a.gpu_info || '';
+          document.getElementById('formPowerSupply').value = a.power_supply || '';
+          document.getElementById('formCabinetLocation').value = a.cabinet_location || '';
+          document.getElementById('formIdcLocation').value = a.idc_location || '';
+          document.getElementById('formManagementIp').value = a.management_ip || '';
+          document.getElementById('formManagementInterface').value = a.management_interface || '';
+          document.getElementById('formManagementUrl').value = a.management_url || '';
+          
+          // Cloud server fields (category 2, 5, 6, 7, 9)
+          document.getElementById('formCloudProvider').value = a.cloud_provider || 'Aliyun';
+          document.getElementById('formRegionId').value = a.region_id || '';
+          document.getElementById('formZoneId').value = a.zone_id || '';
+          document.getElementById('formInstanceId').value = a.instance_id || '';
+          document.getElementById('formInstanceType').value = a.instance_type || '';
+          if (a.cpu) document.getElementById('formCpu').value = a.cpu;
+          if (a.memory) document.getElementById('formMemory').value = a.memory;
+          document.getElementById('formOsName').value = a.os_name || '';
+          document.getElementById('formImageId').value = a.image_id || '';
+          document.getElementById('formVpcId').value = a.vpc_id || '';
+          document.getElementById('formVswitchId').value = a.vswitch_id || '';
+          document.getElementById('formPrivateIp').value = a.private_ip || '';
+          document.getElementById('formPublicIp').value = a.public_ip || '';
+          document.getElementById('formBandwidth').value = a.bandwidth || '';
+          document.getElementById('formInternetChargeType').value = a.internet_charge_type || 'PayByTraffic';
+          document.getElementById('formInstanceChargeType').value = a.instance_charge_type || 'PostPaid';
+          document.getElementById('formNetworkType').value = a.network_type || 'vpc';
+          document.getElementById('formSecurityGroups').value = a.security_groups || '';
+          if (a.creation_time) document.getElementById('formCreationTime').value = a.creation_time.replace('Z', '').slice(0, 16);
+          if (a.expired_time) document.getElementById('formExpiredTime').value = a.expired_time.replace('Z', '').slice(0, 16);
+          
+          // Virtual machine fields (category 3)
+          document.getElementById('formHostServer').value = a.host_server || '';
+          document.getElementById('formVirtualPlatform').value = a.virtual_platform || '';
+          document.getElementById('formVmSpec').value = a.vm_spec || '';
+          document.getElementById('formSystemDisk').value = a.system_disk || '';
+          document.getElementById('formDataDisk').value = a.data_disk || '';
+          document.getElementById('formHostIp').value = a.host_ip || '';
+          document.getElementById('formResourcePool').value = a.resource_pool || '';
+          
+          // Network device fields (category 4)
+          document.getElementById('formNetworkType').value = a.network_device_type || '';
+          document.getElementById('formPortCount').value = a.port_count || '';
+          document.getElementById('formFirmwareVersion').value = a.firmware_version || '';
+          document.getElementById('formManagementVlan').value = a.management_vlan || '';
+          document.getElementById('formPowerInfo').value = a.power_info || '';
+          
+          // Load balancer fields (category 5)
+          document.getElementById('formLbType').value = a.lb_type || '';
+          document.getElementById('formLbSpec').value = a.lb_spec || '';
+          document.getElementById('formLbProtocol').value = a.lb_protocol || '';
+          document.getElementById('formPort').value = a.port || '';
+          document.getElementById('formBackendPort').value = a.backend_port || '';
+          document.getElementById('formBackendServers').value = a.backend_servers || '';
+          
+          // Financial fields
+          document.getElementById('formPurchaseDate').value = a.purchase_date || '';
+          document.getElementById('formWarrantyExpiry').value = a.warranty_expiry || '';
+          document.getElementById('formPurchasePrice').value = a.purchase_price || '';
+          document.getElementById('formSupplier').value = a.supplier || '';
+          document.getElementById('formSupplierContact').value = a.supplier_contact || '';
+          document.getElementById('formAssignee').value = a.assignee || '';
+          document.getElementById('formAssigneeContact').value = a.assignee_contact || '';
+          document.getElementById('formRemarks').value = a.remarks || '';
+          
+          document.getElementById('assetModal').style.display = 'flex';
+        }
+      } catch (err) {
+        alert('加载失败: ' + err.message);
+      }
+    }
+    
+    function closeModal() {
+      document.getElementById('assetModal').style.display = 'none';
+      document.getElementById('formAssetCode').readOnly = false;
+    }
+    
+    async function handleAssetSubmit(event) {
+      event.preventDefault();
+      const id = document.getElementById('formId').value;
+      const method = id ? 'PUT' : 'POST';
+      const url = id ? `${API_BASE}/assets/${id}` : `${API_BASE}/assets`;
+      const categoryId = parseInt(document.getElementById('formCategory').value) || 1;
+      
+      // Helper to get field value or null
+      const f = (id) => {
+        const el = document.getElementById(id);
+        return el ? (el.value || null) : null;
+      };
+      const n = (id) => {
+        const el = document.getElementById(id);
+        return el ? (parseFloat(el.value) || 0) : 0;
+      };
+      
+      // Build body with all possible fields
+      const body = {
+        asset_code: f('formAssetCode'),
+        name: f('formName'),
+        category_id: categoryId,
+        status_id: parseInt(f('formStatus')) || 1,
+        
+        // Common fields
+        hostname: f('formHostname'),
+        primary_ip: f('formPrimaryIp'),
+        server_role: f('formServerRole'),
+        environment: f('formEnvironment'),
+        
+        // Physical & Hardware fields
+        model: f('formModel'),
+        manufacturer: f('formManufacturer'),
+        serial_number: f('formSerialNumber'),
+        cpu_model: f('formCpuModel'),
+        cpu: n('formCpu'),
+        memory: n('formMemory'),
+        disk_info: f('formDiskInfo'),
+        gpu_info: f('formGpuInfo'),
+        power_supply: n('formPowerSupply'),
+        cabinet_location: f('formCabinetLocation'),
+        idc_location: f('formIdcLocation'),
+        management_ip: f('formManagementIp'),
+        management_interface: f('formManagementInterface'),
+        management_url: f('formManagementUrl'),
+        
+        // Cloud fields
+        cloud_provider: f('formCloudProvider'),
+        region_id: f('formRegionId'),
+        zone_id: f('formZoneId'),
+        instance_id: f('formInstanceId'),
+        instance_type: f('formInstanceType'),
+        os_name: f('formOsName'),
+        image_id: f('formImageId'),
+        vpc_id: f('formVpcId'),
+        vswitch_id: f('formVswitchId'),
+        private_ip: f('formPrivateIp'),
+        public_ip: f('formPublicIp'),
+        bandwidth: n('formBandwidth'),
+        internet_charge_type: f('formInternetChargeType'),
+        instance_charge_type: f('formInstanceChargeType'),
+        network_type: f('formNetworkType'),
+        security_groups: f('formSecurityGroups'),
+        creation_time: f('formCreationTime') ? f('formCreationTime') + ':00Z' : null,
+        expired_time: f('formExpiredTime') ? f('formExpiredTime') + ':00Z' : null,
+        
+        // Virtual machine fields
+        host_server: f('formHostServer'),
+        virtual_platform: f('formVirtualPlatform'),
+        vm_spec: f('formVmSpec'),
+        system_disk: n('formSystemDisk'),
+        data_disk: n('formDataDisk'),
+        host_ip: f('formHostIp'),
+        resource_pool: f('formResourcePool'),
+        
+        // Network device fields
+        network_device_type: f('formNetworkType'),
+        port_count: f('formPortCount'),
+        firmware_version: f('formFirmwareVersion'),
+        management_vlan: f('formManagementVlan'),
+        power_info: f('formPowerInfo'),
+        
+        // Load balancer fields
+        lb_type: f('formLbType'),
+        lb_spec: f('formLbSpec'),
+        lb_protocol: f('formLbProtocol'),
+        port: n('formPort'),
+        backend_port: n('formBackendPort'),
+        backend_servers: f('formBackendServers'),
+        
+        // Storage device fields
+        storage_type: f('formStorageType'),
+        total_capacity: n('formTotalCapacity'),
+        used_capacity: n('formUsedCapacity'),
+        raid_config: f('formRaidConfig'),
+        disk_type: f('formDiskType'),
+        
+        // Security device fields
+        security_type: f('formSecurityType'),
+        throughput: n('formThroughput'),
+        
+        // Facility fields
+        facility_type: f('formFacilityType'),
+        power_capacity: n('formPowerCapacity'),
+        install_location: f('formInstallLocation'),
+        
+        // Terminal fields
+        terminal_type: f('formTerminalType'),
+        mac_address: f('formMacAddress'),
+        department: f('formDepartment'),
+        location: f('formLocation'),
+        
+        // Software fields
+        software_type: f('formSoftwareType'),
+        software_name: f('formSoftwareName'),
+        software_version: f('formSoftwareVersion'),
+        license_type: f('formLicenseType'),
+        license_count: n('formLicenseCount'),
+        used_count: n('formUsedCount'),
+        expiry_date: f('formExpiryDate'),
+        
+        // Financial & Personnel fields
+        purchase_date: f('formPurchaseDate') || null,
+        warranty_expiry: f('formWarrantyExpiry') || null,
+        purchase_price: n('formPurchasePrice'),
+        supplier: f('formSupplier'),
+        supplier_contact: f('formSupplierContact'),
+        assignee: f('formAssignee'),
+        assignee_contact: f('formAssigneeContact'),
+        remarks: f('formRemarks')
+      };
+      
+      try {
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (data.success) {
+          closeModal();
+          loadAssets(assetCurrentPage);
+          loadStats();
+        } else {
+          alert('保存失败: ' + data.error);
+        }
+      } catch (err) {
+        alert('请求失败: ' + err.message);
+      }
+    }
+    
+    async function deleteAsset(id, code) {
+      if (!confirm(`确定删除资产 ${code} 吗？此操作不可恢复。`)) return;
+      try {
+        const res = await fetch(`${API_BASE}/assets/${id}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) {
+          loadAssets(assetCurrentPage);
+          loadStats();
+        } else {
+          alert('删除失败: ' + data.error);
+        }
+      } catch (err) {
+        alert('请求失败: ' + err.message);
+      }
+    }
+    
+    async function exportAssets() {
+      try {
+        const res = await fetch(`${API_BASE}/assets/export/all`);
+        const data = await res.json();
+        if (data.success) {
+          const blob = new Blob([JSON.stringify(data.data, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `assets-export-${new Date().toISOString().slice(0,10)}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        }
+      } catch (err) {
+        alert('导出失败: ' + err.message);
+      }
+    }
+    
+    function drawTopology() {
+      const svg = document.getElementById('topologySvg');
+      if (!svg) return;
+      
+      const services = [
+        { id: 'gateway', name: 'API网关', x: 400, y: 40, color: '#3b82f6' },
+        { id: 'user', name: '用户服务', x: 180, y: 120, color: '#22c55e' },
+        { id: 'order', name: '订单服务', x: 400, y: 120, color: '#22c55e' },
+        { id: 'pay', name: '支付服务', x: 620, y: 120, color: '#22c55e' },
+        { id: 'db', name: 'MySQL', x: 180, y: 220, color: '#a855f7' },
+        { id: 'cache', name: 'Redis', x: 400, y: 220, color: '#a855f7' },
+        { id: 'mq', name: 'Kafka', x: 620, y: 220, color: '#a855f7' },
+      ];
+      
+      const connections = [
+        ['gateway', 'user'], ['gateway', 'order'], ['gateway', 'pay'],
+        ['user', 'db'], ['order', 'db'], ['order', 'cache'],
+        ['pay', 'mq'], ['order', 'mq']
+      ];
+      
+      const getNode = id => services.find(s => s.id === id);
+      
+      svg.innerHTML = `
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="rgba(255,255,255,0.2)"/>
+          </marker>
+        </defs>
+        ${connections.map(([from, to]) => {
+          const f = getNode(from), t = getNode(to);
+          return `<line x1="${f.x}" y1="${f.y}" x2="${t.x}" y2="${t.y}" stroke="rgba(255,255,255,0.15)" stroke-width="2" marker-end="url(#arrowhead)"/>`;
+        }).join('')}
+        ${services.map(s => `
+          <g transform="translate(${s.x},${s.y})">
+            <circle r="32" fill="${s.color}" opacity="0.15"/>
+            <circle r="28" fill="${s.color}" opacity="0.3"/>
+            <circle r="24" fill="${s.color}"/>
+            <text y="5" text-anchor="middle" fill="white" font-size="11" font-weight="600">${s.name}</text>
+          </g>
+        `).join('')}
+      `;
+    }
+    
+    // ============================================
+    // NAVIGATION
+    // ============================================
+    function navigateTo(page) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      
+      document.getElementById(`page-${page}`).classList.add('active');
+      document.querySelector(`[data-page="${page}"]`).classList.add('active');
+      
+      // Re-render charts when page becomes visible
+      if (page === 'dashboard') {
+        renderAlertList();
+      } else if (page === 'server') {
+        renderServerTable();
+      } else if (page === 'app') {
+        drawTopology();
+        drawLineChart('qpsChart', generateChartData(60, 20), '#3b82f6', '#3b82f6');
+        drawLineChart('latencyChart', generateChartData(45, 15), '#f59e0b', '#f59e0b');
+        drawLineChart('errorChart', generateChartData(12, 8), '#ef4444', '#ef4444');
+      } else if (page === 'alert') {
+        renderAlertTable();
+      } else if (page === 'job') {
+        renderJobList();
+      } else if (page === 'log') {
+        renderLogList();
+      } else if (page === 'asset') {
+        loadAssets(1);
+        loadStats();
+      }
+    }
+    
+    // Sidebar nav click
+    document.querySelectorAll('.nav-item').forEach(item => {
+      item.addEventListener('click', () => navigateTo(item.dataset.page));
+    });
+    
+    // Asset tabs
+    document.querySelectorAll('.asset-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.asset-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+      });
+    });
+    
+    // Tree items
+    document.querySelectorAll('.tree-item').forEach(item => {
+      item.addEventListener('click', () => {
+        document.querySelectorAll('.tree-item').forEach(i => i.classList.remove('active'));
+        item.classList.add('active');
+      });
+    });
+    
+    // ============================================
+    // INIT & LIVE UPDATE
+    // ============================================
+    function updateTime() {
+      const now = new Date();
+      document.getElementById('lastUpdateTime').textContent = 
+        now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+    
+    function init() {
+      renderServerTable();
+      renderAlertList();
+      renderJobList();
+      renderLogList();
+      renderAlertTable();
+      drawTopology();
+      loadMeta();
+      
+      // Initial charts
+      drawLineChart('mainChart', generateChartData(50, 25, 30), '#3b82f6', '#3b82f6');
+      drawLineChart('qpsChart', generateChartData(60, 20), '#3b82f6', '#3b82f6');
+      drawLineChart('latencyChart', generateChartData(45, 15), '#f59e0b', '#f59e0b');
+      drawLineChart('errorChart', generateChartData(12, 8), '#ef4444', '#ef4444');
+      
+      updateTime();
+      setInterval(updateTime, 1000);
+      
+      // Live chart update
+      setInterval(() => {
+        const cpuData = generateChartData(50, 25, 30);
+        const memData = generateChartData(40, 20, 30);
+        const netData = generateChartData(30, 25, 30);
+        
+        // For dashboard we just regenerate
+        if (document.getElementById('page-dashboard').classList.contains('active')) {
+          drawLineChart('mainChart', cpuData, '#3b82f6', '#3b82f6');
+        }
+      }, 5000);
+    }
+    
+    init();
+  </script>
+</body>
+</html>
+<!-- UNIQUE STRING 987654321 -->

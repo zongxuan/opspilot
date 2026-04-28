@@ -1,0 +1,110 @@
+<div class="page-header">
+  <div class="header-left">
+    <h1 class="page-title">告警中心</h1>
+    <p class="page-subtitle">Alertmanager 告警接收 · 规则配置 · 事件管理</p>
+  </div>
+  <div class="header-actions">
+    <button class="btn-secondary" onclick="openAlertRuleModal()">+ 新增规则</button>
+    <button class="btn-secondary" onclick="loadAlertRules(); openRulesDrawer()">管理规则</button>
+  </div>
+</div>
+
+<div class="alert-stats-row">
+  <div class="alert-stat-card" onclick="loadAlerts(1,{severity:'critical'})" style="cursor:pointer">
+    <div class="alert-stat-icon critical">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+    </div>
+    <div class="alert-stat-info">
+      <div class="value text-danger" id="statCritical">-</div>
+      <div class="label">严重告警</div>
+    </div>
+  </div>
+  <div class="alert-stat-card" onclick="loadAlerts(1,{severity:'warning'})" style="cursor:pointer">
+    <div class="alert-stat-icon warning">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+    </div>
+    <div class="alert-stat-info">
+      <div class="value text-warning" id="statWarning">-</div>
+      <div class="label">警告告警</div>
+    </div>
+  </div>
+  <div class="alert-stat-card" onclick="loadAlerts(1,{severity:'info'})" style="cursor:pointer">
+    <div class="alert-stat-icon info">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+    </div>
+    <div class="alert-stat-info">
+      <div class="value text-primary" id="statInfo">-</div>
+      <div class="label">提示信息</div>
+    </div>
+  </div>
+  <div class="alert-stat-card">
+    <div class="alert-stat-icon total">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+    </div>
+    <div class="alert-stat-info">
+      <div class="value" id="statTotal">-</div>
+      <div class="label">告警总数</div>
+    </div>
+  </div>
+</div>
+
+<!-- 筛选栏 -->
+<div class="filter-bar">
+  <form id="alertFilterForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+    <input type="text" name="search" placeholder="搜索告警名称/摘要" class="filter-input">
+    <select name="severity" class="filter-select">
+      <option value="">全部级别</option>
+      <option value="critical">严重</option>
+      <option value="warning">警告</option>
+      <option value="info">提示</option>
+    </select>
+    <select name="status" class="filter-select">
+      <option value="">全部状态</option>
+      <option value="firing">触发中</option>
+      <option value="resolved">已解决</option>
+    </select>
+    <button type="submit" class="btn-primary btn-sm">筛选</button>
+    <button type="button" class="btn-secondary btn-sm" onclick="loadAlerts(1,{})">重置</button>
+  </form>
+</div>
+
+<!-- 告警列表 -->
+<div class="data-table">
+  <div class="table-header">
+    <span style="flex:0 0 140px">告警时间</span>
+    <span style="flex:0 0 70px">级别</span>
+    <span style="flex:1">告警名称</span>
+    <span style="flex:0 0 100px">来源</span>
+    <span style="flex:0 0 70px">状态</span>
+    <span style="flex:0 0 80px">操作</span>
+  </div>
+  <div id="alertTable">
+    <div class="table-loading"><div class="spinner"></div>加载中...</div>
+  </div>
+  <div id="alertPagination" class="pagination-container"></div>
+</div>
+
+<!-- 规则管理抽屉 -->
+<div id="rulesDrawer" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1000;" onclick="if(event.target===this)closeRulesDrawer()">
+  <div style="width:700px;max-width:90vw;height:100%;background:#fff;overflow-y:auto;padding:24px;margin-left:auto;animation:slideInRight 0.3s ease">
+    <style>@keyframes slideInRight{from{transform:translateX(100%)}to{transform:translateX(0)}}</style>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:12px;border-bottom:1px solid #eee;">
+      <h2 style="margin:0;font-size:18px">告警规则管理</h2>
+      <button onclick="closeRulesDrawer()" style="background:none;border:none;font-size:20px;cursor:pointer">✕</button>
+    </div>
+    <div id="alertRulesTable">
+      <div class="table-loading"><div class="spinner"></div>加载中...</div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/extracted/alert-render.js"></script>
+<script>
+function openRulesDrawer() {
+  document.getElementById('rulesDrawer').style.display = 'block';
+  loadAlertRules();
+}
+function closeRulesDrawer() {
+  document.getElementById('rulesDrawer').style.display = 'none';
+}
+</script>

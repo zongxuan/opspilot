@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>容量规划</title>
+  <link rel="stylesheet" href="css/modern.css">
+  <style>
+    .page-header { margin-bottom: 24px; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 16px; }
+    .btn { padding: 6px 14px; border: 1px solid #ddd; background: #fff; border-radius: 4px; cursor: pointer; font-size: 13px; }
+    .btn-primary { background: #1976d2; color: #fff; border-color: #1976d2; }
+    .capacity-summary { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .cap-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 16px; }
+    .cap-card .label { font-size: 12px; color: #888; margin-bottom: 4px; }
+    .cap-card .value { font-size: 24px; font-weight: 600; }
+    .cap-card .sub { font-size: 11px; color: #888; margin-top: 4px; }
+    .cap-warn { border-left: 3px solid #f60; }
+    .cap-danger { border-left: 3px solid #c00; }
+    .cap-ok { border-left: 3px solid #060; }
+    .report-section { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+    .report-section h3 { margin: 0 0 12px; font-size: 14px; color: #333; border-bottom: 1px solid #eee; padding-bottom: 8px; }
+    .report-section pre { background: #f5f5f5; padding: 12px; border-radius: 4px; font-size: 12px; max-height: 300px; overflow-y: auto; white-space: pre-wrap; }
+    .chart-placeholder { height: 200px; background: #f9f9f9; border: 1px dashed #ddd; border-radius: 4px; display: flex; align-items: center; justify-content: center; color: #888; font-size: 13px; }
+    .metric-bar { height: 8px; background: #eee; border-radius: 4px; margin: 4px 0 8px; overflow: hidden; }
+    .metric-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+    .metric-fill.green { background: #4caf50; }
+    .metric-fill.yellow { background: #ff9800; }
+    .metric-fill.red { background: #f44336; }
+    .empty-state { text-align: center; padding: 48px; color: #888; }
+  </style>
+</head>
+<body>
+  <div class="page-container">
+    <div class="page-header">
+      <h2>容量规划</h2>
+      <p>基于历史趋势数据展示资源使用预测</p>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn btn-primary" onclick="loadCapacityReport()">生成报告</button>
+    </div>
+
+    <div id="capacity-summary" class="capacity-summary"></div>
+
+    <div class="report-section">
+      <h3>资源使用趋势</h3>
+      <div id="chart-placeholder" class="chart-placeholder">
+        点击「生成报告」加载数据
+      </div>
+    </div>
+
+    <div class="report-section">
+      <h3>原始报告数据</h3>
+      <pre id="capacity-output">点击「生成报告」获取数据...</pre>
+    </div>
+  </div>
+
+  <script src="js/extracted/capacity-render.js"></script>
+</body>
+</html>

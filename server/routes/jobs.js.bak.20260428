@@ -1,0 +1,118 @@
+const express = require('express');
+const router = express.Router();
+const crypto = require('crypto');
+const { opsMiddleware } = require('../middleware/auth');
+const path = require('path');
+function saveDatabase() {
+  const data = global.db.export();
+  require('fs').writeFileSync(path.join(__dirname, '..', 'ops.db'), Buffer.from(data));
+}
+
+// job_executions 表确保存在（懒执行）
+function ensureTable() {
+  try {
+    global.db.exec(`CREATE TABLE IF NOT EXISTS job_executions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      status TEXT DEFAULT 'pending',
+      started_at TEXT,
+      finished_at TEXT,
+      result TEXT,
+      error TEXT,
+      created_by TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    )`);
+  } catch (e) { console.error('[Jobs] ensureTable failed:', e.message); }
+}
+
+// ============ 作业列表 ============
+router.get('/', (req, res) => {
+  try {
+    ensureTable();
+    const rows = global.db.exec(`SELECT * FROM job_executions ORDER BY created_at DESC LIMIT 100`);
+    const cols = rows[0]?.columns || [];
+    const data = (rows[0]?.values || []).map(r => {
+      const o = {}; cols.forEach((c, i) => o[c] = r[i]); return o;
+    });
+    res.json({ success: true, data });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ============ 触发作业 ============
+router.post('/run/:jobName', (req, res) => {
+  try {
+    ensureTable();
+    const { jobName } = req.params;
+    const username = req.user?.username || 'system';
+    const now = new Date().toISOString();
+
+    global.db.run(`INSERT INTO job_executions (name, status, started_at, created_by) VALUES (?, 'running', ?, ?)`,
+      [jobName, now, username]);
+    saveDatabase();
+    const idResult = global.db.exec('SELECT last_insert_rowid()');
+    const jobId = idResult[0]?.values[0]?.[0];
+
+    // V-30: 框架就绪，实际SSH执行需预研
+    setTimeout(() => {
+      try {
+        global.db.run(`UPDATE job_executions SET status = 'success', finished_at = ?, result = ? WHERE id = ?`,
+          [new Date().toISOString(), JSON.stringify({ message: 'Job framework ready. SSH execution pending research.' }), jobId]);
+        saveDatabase();
+      } catch (e) { console.error('[Jobs] Update job status failed:', e.message); }
+    }, 100);
+
+    res.json({ success: true, job_id: jobId, message: 'Job queued. SSH execution pending.' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ============ F1: SSH远程执行 ============
+const { Client } = require('ssh2');
+
+router.post('/execute/:id', opsMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { host, port, username, password, privateKey, passphrase, command } = req.body;
+    if (!host || !command) return res.status(400).json({ success: false, error: 'host and command required' });
+    if (!password && !privateKey) return res.status(400).json({ success: false, error: 'password or privateKey required' });
+
+    const conn = new Client();
+    
+    // 构建连接配置：支持密码或私钥认证
+    const connectConfig = {
+      host,
+      port: port || 22,
+      username,
+      readyTimeout: 30000,
+      // 密码认证
+      ...(password && { password }),
+      // 私钥认证
+      ...(privateKey && { privateKey, passphrase })
+    };
+    
+    await new Promise((resolve, reject) => {
+      conn.on('ready', () => {
+        conn.exec(command, (err, stream) => {
+          if (err) { conn.end(); return reject(err); }
+          let output = '', error = '';
+          stream.on('close', () => { conn.end(); resolve({ output, error }); });
+          stream.on('data', (data) => { output += data.toString(); });
+          stream.stderr.on('data', (data) => { error += data.toString(); });
+        });
+      }).on('error', reject).connect(connectConfig);
+    }).then(({ output, error }) => {
+      ensureTable();
+      global.db.run(`INSERT INTO job_executions (name, status, result, finished_at, created_by) VALUES (?, 'success', ?, ?, ?)`,
+        [`ssh-${id}`, JSON.stringify({ output, error }), new Date().toISOString(), req.user.username]);
+      saveDatabase();
+      res.json({ success: true, output, error });
+    }).catch(err => {
+      ensureTable();
+      global.db.run(`INSERT INTO job_executions (name, status, error, finished_at, created_by) VALUES (?, 'failed', ?, ?, ?)`,
+        [`ssh-${id}`, err.message, new Date().toISOString(), req.user.username]);
+      saveDatabase();
+      res.status(500).json({ success: false, error: err.message });
+    });
+  } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+module.exports = router;

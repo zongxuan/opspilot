@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+
+# Database
+server/ops.db
+server/ops.db.*
+
+# Logs
+*.log
+logs/
+
+# Backup files
+*.bak
+*.backup
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temporary files
+tmp/
+temp/
+
+# Uploads
+uploads/
+
+# Coverage
+coverage/
+
+# PM2
+pm2.json
